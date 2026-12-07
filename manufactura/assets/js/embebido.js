@@ -6,6 +6,7 @@ import { alertBox, esc } from './ui.js';
 export const MODULOS = {
   'nodos-control': { carga: () => import('./modules/nodos.js'), base: '#/nodos-venezuela/control' },
   'nodos-actividades': { carga: () => import('./modules/nodos-kanban.js'), base: '#/nodos-venezuela/actividades' },
+  'ventiladores': { carga: () => import('./modules/inv-ventiladores.js'), base: '#/inventarios/ventiladores' },
   'consumibles': { carga: () => import('./modules/inv-consumibles.js'), base: '#/inventarios/consumibles' },
   'compra-equipos': { carga: () => import('./modules/presupuestos.js'), base: '#/presupuestos/compra-equipos' }
 };
