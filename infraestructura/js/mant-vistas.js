@@ -11,7 +11,8 @@ export const PREVENTIVOS_ACTIVOS = false;
 export const VENTANAS_MANT = [
   { id: 'resumen', titulo: 'Resumen', ruta: '#/mantenimiento' },
   { id: 'maquinas', titulo: 'Máquinas del taller', ruta: '#/mantenimiento/maquinas' },
-  { id: 'trabajos', titulo: 'Mantenimientos', ruta: '#/mantenimiento/trabajos' }
+  { id: 'trabajos', titulo: 'Trabajos de máquinas', ruta: '#/mantenimiento/trabajos' },
+  { id: 'infraestructura', titulo: 'Infraestructura', ruta: '#/mantenimiento/infraestructura' }
 ];
 const pend = (t = 'Pendiente') => `<span class="mq-pend">${esc(t)}</span>`;
 const val = (x, t = 'Pendiente') => (x ? esc(x) : pend(t));

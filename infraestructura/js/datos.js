@@ -15,7 +15,8 @@ export const SECCIONES = [
   { id: 'objetivos', titulo: 'Objetivos', activa: true },
   { id: 'proyectos', titulo: 'Proyectos', activa: true },
   { id: 'investigaciones', titulo: 'Investigaciones', activa: true },
-  { id: 'kanban', titulo: 'Kanban', activa: true },   // Kanban general: una tarjeta por macroobjetivo
+  { id: 'kanban', titulo: 'Kanban general', activa: true },
+  { id: 'calendario', titulo: 'Calendario', activa: true },   // Kanban general: una tarjeta por macroobjetivo
   { id: 'maquinas', titulo: 'Máquinas de simulación', bloque: 2, activa: true,
     descripcion: 'Máquinas vendidas y en stock, leídas de Google Sheets. Agregar o editar guarda directamente en la hoja (requiere sesión de Google y la clave de edición).' },
   { id: 'mantenimiento', titulo: 'Mantenimiento', bloque: 2, activa: true,

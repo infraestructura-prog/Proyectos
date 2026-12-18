@@ -323,9 +323,9 @@ const desdeOdoo = s => { const e = equipoDeSolicitud(s), g = seguimientoDe(s);
     prioridadN: Number(s.prioridad) || 0, estado: s.etapa, abierta: s.abierta, atiende: g.atiende || s.responsable, proximaAccion: g.proximaAccion, bloqueo: g.bloqueo || (s.bloqueada ? 'Bloqueado en Odoo (sin motivo)' : ''),
     fechaReporte: s.fechaSolicitud, fechaPrevista: g.fechaPrevista, fechaEjecucion: s.fechaProgramada, fechaCierre: s.fechaCierre, avisos: s.avisos, resumen: s.falla || (s.descripcion || '').split('\n')[0] || s.asunto }; };
 /* Abiertos: los del dashboard + los reales de Odoo que todavía no se pasaron al dashboard (sin duplicar). */
-export const trabajosAbiertos = () => [...ordenes().filter(ordenAbierta).map(desdeOrden),
+export const trabajosAbiertos = () => [...ordenes().filter(o=>o.ambito!=='infraestructura').filter(ordenAbierta).map(desdeOrden),
   ...T.solicitudes.filter(s => s.clase === 'real' && s.abierta && !ordenDeOdoo(s.odooId)).map(desdeOdoo)].sort((a, b) => b.prioridadN - a.prioridadN);
-export const historialTrabajos = () => [...ordenes().filter(o => !ordenAbierta(o)).map(desdeOrden),
+export const historialTrabajos = () => [...ordenes().filter(o=>o.ambito!=='infraestructura').filter(o => !ordenAbierta(o)).map(desdeOrden),
   ...T.solicitudes.filter(s => s.clase === 'real' && !s.abierta).map(desdeOdoo)].sort((a, b) => String(b.fechaCierre || b.fechaEjecucion || b.fechaReporte).localeCompare(String(a.fechaCierre || a.fechaEjecucion || a.fechaReporte)));
 export const trabajosDeEquipo = e => ({ abiertos: trabajosAbiertos().filter(t => t.equipoId === e.id), historial: historialTrabajos().filter(t => t.equipoId === e.id) });
 export const abiertaPrincipal = e => trabajosAbiertos().find(t => t.equipoId === e.id) || null;

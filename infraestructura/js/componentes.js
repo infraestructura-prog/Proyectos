@@ -1,3 +1,4 @@
+import {OBJETIVOS,objetivoDe} from "./jerarquia-catalogo.js";
 /* Componentes de Infraestructura: funciones puras que devuelven HTML.
    Patrones copiados de Manufactura (sidebar con selector de área, migas, filas/tarjetas de macroobjetivos, búsqueda),
    adaptados a la cascada de Infraestructura: macroobjetivo → registro → actividades (sin objetivos asociados). */
@@ -6,7 +7,7 @@ import { rutaRegistro, rutaMacro, habilitado } from './rutas.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-export const macroDe = r => MACROOBJETIVOS.find(m => m.id === r.macro);
+export const macroDe = objetivoDe;
 const destacadas = r => r.actividades.filter(x => x.destacada).length;
 
 const svg = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true">${d}</svg>`;
@@ -47,16 +48,9 @@ function enlacesArea() {
 export function sidebarHtml(S, ctx) {
   const r = ctx.ruta;
   const enObj = r.vista === 'objetivos';
-  const secObj = `<li class="sb-item ${enObj ? 'is-active' : ''}">
-      <div class="sb-row"><a class="sb-link" href="#/objetivos" ${enObj ? 'aria-current="page"' : ''}>${ICON.target}<span>Objetivos</span></a>
-        <button type="button" class="sb-disclose" data-act="toggle-indice" aria-expanded="${S.indice}" aria-controls="sb-indice" aria-label="${S.indice ? 'Ocultar' : 'Mostrar'} el índice de macroobjetivos">${ICON.chev}</button></div>
-      <ol id="sb-indice" class="sb-indice" ${S.indice ? '' : 'hidden'}>
-        ${MACROOBJETIVOS.map(m => `<li><button type="button" class="sb-idx" data-act="ir-macro" data-macro="${m.id}" ${enObj && S.activo === m.id ? 'aria-current="location"' : ''} title="${esc(m.titulo)}">
-          <span class="sb-idx-n">${m.numero}</span><span>${esc(m.corto)}</span>${m.prioridad === 'critica' ? '<span class="sb-crit" title="Prioridad crítica">!</span>' : ''}</button></li>`).join('')}
-      </ol></li>`;
-  // Proyectos (incluye los condicionados) e Investigaciones: solo los títulos, en el orden de los macroobjetivos.
+  const secObj = "<li class=\"sb-item\"><a class=\"sb-link\" href=\"#/objetivos\">Objetivos</a><ol class=\"sb-indice\"><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-taller\"><span class=\"sb-idx-n\">01</span><span>Instalaciones y seguridad</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-activos\"><span class=\"sb-idx-n\">02</span><span>Mantenimiento y confiabilidad</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-maquinas\"><span class=\"sb-idx-n\">03</span><span>Inventario y postventa</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=nuevo-astra\"><span class=\"sb-idx-n\">04</span><span>Gemelo digital de Astra</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-gestion\"><span class=\"sb-idx-n\">05</span><span>Software del departamento</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=nuevo-capacidades\"><span class=\"sb-idx-n\">06</span><span>Capacidades del departamento</span></a></li></ol></li>";
   const secLista = (sec, titulo, icono, filtro) => {
-    const items = MACROOBJETIVOS.flatMap(m => m.registros.map(id => REGISTROS[id]).filter(filtro));
+    const items = OBJETIVOS.flatMap(m => m.registros.map(id => REGISTROS[id]).filter(filtro));
     const abierta = S.sbSec[sec] !== false;
     const enSec = r.vista === sec || (r.vista === 'registro' && r.seccion === sec);
     return `<li class="sb-item ${enSec ? 'is-active' : ''}">
@@ -80,7 +74,7 @@ export function sidebarHtml(S, ctx) {
         ${VENT_MAQ.map(([id, t, h]) => { const sel = enSec && r.ventana === id; return `<li class="sb-proy ${sel ? 'is-sel' : ''}"><a class="sb-idx sb-proy-link" href="${h}" ${sel ? 'aria-current="page"' : ''}><span>${t}</span></a></li>`; }).join('')}
       </ul></li>`;
   };
-  const VENT_MANT = [['resumen', 'Resumen', '#/mantenimiento'], ['maquinas', 'Máquinas del taller', '#/mantenimiento/maquinas'], ['trabajos', 'Mantenimientos', '#/mantenimiento/trabajos']];
+  const VENT_MANT = [['resumen', 'Resumen', '#/mantenimiento'], ['maquinas', 'Máquinas del taller', '#/mantenimiento/maquinas'], ['trabajos', 'Trabajos de máquinas', '#/mantenimiento/trabajos'], ['infraestructura', 'Infraestructura', '#/mantenimiento/infraestructura']];
   const secMant = () => {
     const abierta = S.sbSec.mantenimiento !== false, enSec = r.vista === 'mantenimiento';
     return `<li class="sb-item ${enSec ? 'is-active' : ''}">
@@ -118,7 +112,7 @@ export function sidebarHtml(S, ctx) {
     </div>
     <nav class="sb-nav" aria-label="Secciones de ${esc(AREA.nombre)}"><ul>${items}</ul></nav>
     <div class="sb-foot">
-      <p class="sb-note">Versión local de revisión. Las preferencias de vista se guardan en este navegador.</p>
+      <p class="sb-note">Guardado compartido del equipo. Consulta su estado en la barra inferior.</p>
       <button type="button" class="btn btn-ghost btn-sm" data-act="restablecer">Restablecer preferencias</button>
     </div>`;
 }
@@ -191,7 +185,7 @@ export function registroHtml(r) {
       <h3 class="rg-nombre"><a href="${rutaRegistro(r)}">${esc(r.nombre)}</a></h3>
       <p class="rg-meta">${resumenActs(r)}</p>
       ${r.condicion ? `<div class="rg-cond"><span class="rg-cond-t">${ICON.cond}Condición de inicio</span><p>${esc(r.condicion)}</p></div>` : ''}
-      ${r.relaciones.length ? `<ul class="rg-rel" aria-label="Relaciones">${r.relaciones.map(x => { const o = REGISTROS[x.id]; return `<li>${ICON.enlace}<span><a href="${rutaRegistro(o)}">${esc(o.nombre)}</a>${macroDe(o).id !== r.macro ? ` <small>(${macroDe(o).numero})</small>` : ''} — ${esc(x.texto)}</span></li>`; }).join('')}</ul>` : ''}
+      ${r.relaciones.length ? `<ul class="rg-rel" aria-label="Relaciones">${r.relaciones.map(x => { const o = REGISTROS[x.id]; return `<li>${ICON.enlace}<span><a href="${rutaRegistro(o)}">${esc(o.nombre)}</a>${macroDe(o).id !== macroDe(r).id ? ` <small>(${macroDe(o).numero})</small>` : ''} — ${esc(x.texto)}</span></li>`; }).join('')}</ul>` : ''}
       ${habilitado(r) ? `<span class="rg-abrir-row"><a class="rg-abrir" href="${rutaRegistro(r, 'inicio')}">Inicio ${ICON.arrow}</a><a class="rg-abrir" href="${rutaRegistro(r, r.tipo === 'investigacion' ? 'resultados' : 'kanban')}">${r.tipo === 'investigacion' ? 'Resultados' : 'Kanban'} ${ICON.arrow}</a></span>` : `<a class="rg-abrir" href="${rutaRegistro(r)}">Ver actividades ${ICON.arrow}</a>`}
     </li>`;
 }
@@ -229,19 +223,19 @@ export function macroHtml(m, S, ctx) {
 }
 
 /* ── Proyectos o Investigaciones: lista agrupada por macroobjetivo ── */
-export function proyectosHtml(inv = false) {
-  const grupos = MACROOBJETIVOS.map(m => ({ m, ps: m.registros.map(id => REGISTROS[id]).filter(r => (r.tipo === 'investigacion') === inv) })).filter(g => g.ps.length);
+export function proyectosHtml(inv = false, tareas = []) {
+  const grupos = OBJETIVOS.map(m => ({ m, ps: m.registros.map(id => REGISTROS[id]).filter(r => (r.tipo === 'investigacion') === inv) })).filter(g => g.ps.length);
   const total = grupos.reduce((s, g) => s + g.ps.length, 0);
   const titulo = inv ? 'Investigaciones' : 'Proyectos';
   const hab = p => (inv ? 'Inicio y Resultados' : 'Inicio y Kanban');
   return `${migasHtml([{ t: AREA.nombre, href: '#/objetivos' }, { t: titulo }])}
     <header class="pg-head"><p class="pg-kicker">${esc(AREA.nombre)}</p><h1 id="pg-titulo" tabindex="-1">${titulo}</h1>
-      <p class="pg-intro">${inv ? `${plural(total, 'investigación', 'investigaciones')} por macroobjetivo: reunir información, analizarla y obtener conclusiones. Cada una alimenta a un proyecto condicionado.`
-        : `${plural(total, 'proyecto', 'proyectos')} por macroobjetivo.`}</p></header>
+      <p class="pg-intro">${inv ? `${plural(total, 'investigación', 'investigaciones')} por objetivo: reunir información, analizarla y obtener conclusiones. Consulta sus tareas, hallazgos y fuentes.`
+        : `${plural(total, 'proyecto', 'proyectos')} por objetivo.`}</p></header>
     ${grupos.map(g => `<section class="pj-grupo" data-macro="${g.m.id}" aria-labelledby="g-${g.m.id}">
       <h2 class="pj-grupo-t" id="g-${g.m.id}"><a href="${rutaMacro(g.m.id)}"><span>${g.m.numero}</span>${esc(g.m.titulo)}</a></h2>
       <ul class="pj-list">${g.ps.map(p => `<li class="pj-card">${tipoEtiqueta(p)}<h3><a href="${rutaRegistro(p)}">${esc(p.nombre)}</a></h3>
-        <p class="pj-meta">${resumenActs(p)}${habilitado(p) ? ` · <b class="pj-hab">${hab(p)}</b>` : ' · Ficha preliminar'}</p>
+        <p class="pj-meta">${plural(tareas.filter(t=>t.proyecto===p.id).length, "tarea guardada", "tareas guardadas")}${habilitado(p) ? ` · <b class="pj-hab">${hab(p)}</b>` : ' · Ficha preliminar'}</p>
         ${p.condicion ? `<p class="pj-meta">${ICON.cond} ${esc(p.condicion)}</p>` : ''}</li>`).join('')}</ul></section>`).join('')}`;
 }
 
@@ -284,7 +278,7 @@ export function confirmHtml(titulo, cuerpo, accion) {
 /* ── Resultados de búsqueda ── */
 export function resultadosHtml(items, activo) {
   if (!items.length) return '<li class="sr-empty" role="option" aria-disabled="true">Sin resultados.</li>';
-  const tipo = { macro: 'Macroobjetivo', proyecto: 'Proyecto', condicionado: 'Condicionado', investigacion: 'Investigación', actividad: 'Actividad' };
+  const tipo = { macro: 'Objetivo', local: 'Propuesta', proyecto: 'Proyecto', condicionado: 'Condicionado', investigacion: 'Investigación', actividad: 'Actividad' };
   return items.map((it, i) => `<li id="sr-${i}" role="option" class="sr-item ${i === activo ? 'is-active' : ''}" aria-selected="${i === activo}" data-i="${i}">
     <span class="sr-tipo t-${it.tipo}">${tipo[it.tipo]}</span><span class="sr-txt"><b>${esc(it.titulo)}</b><small>${esc(it.ruta)}</small></span></li>`).join('');
 }

@@ -23,8 +23,12 @@ export function leerRuta() {
   if ((seg[0] === 'proyectos' || seg[0] === 'investigaciones') && seg[1]) {
     return { vista: 'registro', seccion: seg[0], slug: seg[1], pagina: ['kanban', 'inicio', 'resultados'].includes(seg[2]) ? seg[2] : '', tarea: p.get('tarea') || '' };
   }
+  if (seg[0] === 'propuesta-local') return { vista: 'propuesta-local', id: seg[1] || '' };
   if (seg[0] === 'proyectos') return { vista: 'proyectos', seccion: 'proyectos' };
   if (seg[0] === 'investigaciones') return { vista: 'investigaciones', seccion: 'investigaciones' };
+  if (seg[0] === 'ticket-local') return {vista:'ticket-local',id:seg[1]||''};
+  if (seg[0] === 'calendario') return {vista:'calendario'};
+  if (seg[0] === 'kanban-anterior') return {vista:'kanban-anterior'};
   if (seg[0] === 'kanban') return { vista: 'kanban' };
   if (seg[0] === 'pendientes') return { vista: 'pendientes' };
   if (seg[0] === 'maquinas') {
@@ -37,9 +41,9 @@ export function leerRuta() {
   if (seg[0] === 'mantenimiento') {
     // Mantenimiento: Resumen · Máquinas del taller · Mantenimientos.
     const v = seg[1] || 'resumen';
-    return { vista: 'mantenimiento', seccion: 'mantenimiento', ventana: ['resumen', 'maquinas', 'trabajos'].includes(v) ? v : 'resumen' };
+    return { vista: 'mantenimiento', seccion: 'mantenimiento', ventana: ['resumen', 'maquinas', 'trabajos', 'infraestructura'].includes(v) ? v : 'resumen', elemento:seg[2]||'',ticketId:seg[2]==='ticket'?seg[3]||'':'' };
   }
-  return { vista: 'objetivos', macro: p.get('macro') || '' };
+  return { vista: 'objetivos', macro: p.get('macro') || '', espacio:p.get('espacio')||'' };
 }
 export const habilitado = r => HABILITADOS.has(r.id);
 export function rutaRegistro(r, pagina = 'inicio', extra = '') {

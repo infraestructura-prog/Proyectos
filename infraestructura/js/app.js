@@ -1,3 +1,9 @@
+import {incorporarAprobados} from './incorporacion-presupuestos.js';
+import * as INFRA from "./mantenimiento-infraestructura.js";
+import * as VINC from "./vinculos-presupuestos.js";
+import * as SEG from "./seguimiento-local.js";
+import {OBJETIVOS} from "./jerarquia-catalogo.js";
+import * as NUEVA from './objetivos-propuestos.js';
 /* Dashboard de Infraestructura (prototipo local): enrutador, estado, eventos y navegación.
    Macroobjetivo → registro (proyecto, investigación, proyecto condicionado) → actividades.
    Etapa 3: los proyectos habilitados (datos.js · BLOQUES_ETAPA3) tienen Inicio y Kanban; el resto, ficha preliminar.
@@ -97,11 +103,12 @@ function render({ foco } = {}) {
       const pag = r.pagina || 'inicio';
       html = pag === 'kanban' ? P.kanbanHtml(reg, inicios[reg.id], tareasDe(reg.id), S)
         : pag === 'resultados' ? P.resultadosHtml(reg, inicios[reg.id], resultados[reg.id])
-          : P.inicioHtml(reg, inicios[reg.id], tareasDe(reg.id), resultados) + PRV.enlaceProyectoHtml(reg.id) + MV.origenesHtml(reg.id, MG.origenesDe(reg.id, origen));
+          : P.inicioHtml(reg, inicios[reg.id], tareasDe(reg.id), resultados) + VINC.enlacesProyectoHtml(reg.id) + MV.origenesHtml(reg.id, MG.origenesDe(reg.id, origen));
       titulo = `${pag === 'kanban' ? 'Kanban' : pag === 'resultados' ? 'Resultados' : 'Inicio'} · ${reg.nombre}`;
     } else { html = C.registroPaginaHtml(reg); titulo = reg.nombre; }
-  } else if (r.vista === 'proyectos') { html = C.proyectosHtml(); titulo = 'Proyectos'; }
-  else if (r.vista === 'investigaciones') { html = C.proyectosHtml(true); titulo = 'Investigaciones'; }
+  } else if (r.vista === 'propuesta-local') { html=NUEVA.fichaLocalHtml(r.id); titulo='Propuesta';
+  } else if (r.vista === 'proyectos') { html = C.proyectosHtml(false, tareas); titulo = 'Proyectos'; }
+  else if (r.vista === 'investigaciones') { html = C.proyectosHtml(true, tareas); titulo = 'Investigaciones'; }
   else if (r.vista === 'maquinas') {
     // La hoja de máquinas se lee al entrar por primera vez (y con «Actualizar»); mientras tanto se muestra el estado.
     if (MD.M.estado === 'inicial') MD.cargarHoja().then(() => { if (leerRuta().vista === 'maquinas') render(); });
@@ -130,20 +137,23 @@ function render({ foco } = {}) {
     // Presupuestos (versión local): el primer registro se crea una sola vez; recargar no duplica ni sobrescribe.
     PR.asegurarSemilla();
     const pr = r.id ? PR.porId(r.id) : null;
-    html = r.id ? PRV.fichaHtml(r.id) : PRV.listadoHtml();
+    html = r.id ? VINC.fichaHtml(r.id) : VINC.listadoHtml();
     titulo = pr ? `${pr.titulo} · Presupuestos` : 'Presupuestos';
   }
   else if (r.vista === 'mantenimiento') {
     // Mantenimiento: la captura fechada de Odoo se lee al entrar (solo lectura; no hay conexión en vivo).
     if (MT.T.estado === 'inicial') MT.cargar().then(() => { if (leerRuta().vista === 'mantenimiento') render(); });
     const v = r.ventana;
-    html = v === 'maquinas' ? MTV.maquinasHtml(S)
-      : v === 'trabajos' ? MTV.trabajosHtml(S)
+    html = v === 'infraestructura' ? (r.ticketId?INFRA.fichaHtml(r.ticketId):INFRA.paginaHtml(r.elemento)) : v === 'maquinas' ? MTV.maquinasHtml(S)
+      : v === 'trabajos' ? MTV.trabajosHtml(S) + VINC.listaBorradoresHtml()
         : MTV.resumenMantHtml();
     titulo = `${MTV.VENTANAS_MANT.find(x => x.id === v).titulo} · Mantenimiento`;
   }
   else if (r.vista === 'pendientes') { html = MV.pendientesHtml(origen, estMig, almacen.respaldo()); titulo = 'Pendientes de clasificación'; }
-  else if (r.vista === 'kanban') { html = KM.tableroHtml(ctx, tablero()); titulo = 'Kanban'; }
+  else if (r.vista === 'ticket-local') { html=VINC.fichaTicketHtml(r.id); titulo='Ticket en preparación'; }
+  else if (r.vista === 'kanban') { html = SEG.kanbanHtml(tareas); titulo = 'Kanban general'; }
+  else if (r.vista === 'calendario') { html = SEG.calendarioHtml(tareas); titulo = 'Calendario'; }
+  else if (r.vista === 'kanban-anterior') { html = KM.tableroHtml(ctx, tablero()); titulo = 'Tablero anterior de objetivos'; }
   else if (r.vista === 'modulo') {
     // Máquinas de simulación: el marco se conserva mientras sea la misma pestaña (no se recarga al re-pintar la sidebar).
     const s = SECCIONES.find(x => x.id === r.seccion);
@@ -157,7 +167,7 @@ function render({ foco } = {}) {
     guardarPrefs(); return;
   }
   else {
-    html = C.encabezadoHtml(S, ctx) + `<ol class="mo-list vista-${S.vista}" aria-label="Macroobjetivos">${MACROOBJETIVOS.map(m => C.macroHtml(m, S, ctx)).join('')}</ol>`;
+    html = NUEVA.objetivosHtml(tareas, r.macro, r.espacio);
     titulo = 'Objetivos';
   }
   $('#sidebar').innerHTML = C.sidebarHtml(S, ctx);
@@ -222,8 +232,7 @@ function toast(msg) {
 function abrirMacro(id) { if (!S.abiertos.has(id)) ctx.nuevo = id; S.abiertos.add(id); S.activo = id; }
 function irMacro(id) {
   if (ctx.ruta.vista !== 'objetivos') { location.hash = rutaMacro(id); return; }
-  abrirMacro(id); cerrarMenu(false); render({ foco: null });
-  irA(document.querySelector(`[data-act="toggle-macro"][data-macro="${id}"]`));
+  cerrarMenu(false); NUEVA.abrirObjetivo(id);
 }
 
 /* ── Ventanas: dlg (formularios) y dlg2 (confirmaciones de estado, encima de dlg) ── */
@@ -966,8 +975,9 @@ function mtGestionar(sid) {
 }
 /* Trabajos del dashboard: ficha, edición y eliminación. */
 function mtOrden(id) {
+  if(INFRA.trabajos().some(t=>t.id===id)){location.hash='#/mantenimiento/infraestructura/ticket/'+encodeURIComponent(id);return;}
   const o = MT.ordenPorId(id); if (!o) { toast('El trabajo ya no existe.'); return; }
-  abrirDialogo(dlg, MTV.fichaOrdenHtml(o), `[data-act="mt-orden"][data-oid="${CSS.escape(id)}"]`);
+  abrirDialogo(dlg, MTV.fichaOrdenHtml(o) + VINC.enlacesTicketHtml(o.id), `[data-act="mt-orden"][data-oid="${CSS.escape(id)}"]`);
   const ed = dlg.querySelector('[data-mt="editar-orden"]'), el = dlg.querySelector('[data-mt="eliminar-orden"]');
   if (ed) ed.addEventListener('click', () => mtFormOrden(o, o.equipoId));
   if (el) el.addEventListener('click', () => confirmar(`¿Eliminar «${o.titulo}»?`, '<p>El trabajo y su historial de cambios se eliminan para todo el equipo. No se puede deshacer. Si el trabajo terminó, es mejor marcarlo «Completado» o «Cancelado».</p>', 'Eliminar', () => {
@@ -1372,7 +1382,8 @@ document.addEventListener('input', e => {
 const q = $('#q'), lista = $('#sr-list');
 let hallados = [], activo = -1;
 const indice = () => [
-  ...MACROOBJETIVOS.map(m => ({ tipo: 'macro', id: m.id, titulo: `${m.numero} ${m.titulo}`, ruta: AREA.nombre, texto: fold(`${m.numero} ${m.titulo} ${m.corto}`) })),
+  ...OBJETIVOS.map(m => ({ tipo: 'macro', id: m.id, titulo: `${m.numero} ${m.titulo}`, ruta: AREA.nombre, texto: fold(`${m.numero} ${m.titulo} ${m.corto}`) })),
+  ...NUEVA.indicePropuestas().map(x=>({...x,texto:fold(x.titulo+' '+x.ruta)})),
   ...registros.map(r => { const m = C.macroDe(r); return { tipo: r.tipo, id: r.id, titulo: r.nombre, ruta: `${m.numero} ${m.corto} · ${C.tipoTxt(r)}`, texto: fold(`${r.nombre} ${r.condicion || ''}`) }; }),
   ...registros.flatMap(r => habilitado(r)
     ? tareasDe(r.id).map(t => ({ tipo: 'actividad', id: r.id, tarea: t.id, titulo: t.titulo, ruta: `${r.nombre} · ${r.tipo === 'investigacion' ? 'Tareas' : 'Kanban'} · ${P.colTitulo(t.estado)}`, texto: fold(`${t.titulo} ${t.descripcion} ${t.responsable} ${t.colaboradores}`) }))
@@ -1395,6 +1406,7 @@ function elegir(i) {
   const r = hallados[i]; if (!r) return;
   cerrarResultados();
   if (r.tipo === 'macro') irMacro(r.id);
+  else if (r.tipo === 'local') location.hash = '#/propuesta-local/'+encodeURIComponent(r.id);
   else if (r.tarea) location.hash = rutaRegistro(REGISTROS[r.id], 'kanban', `tarea=${r.tarea}`);
   else location.hash = rutaRegistro(REGISTROS[r.id]);
 }
@@ -1454,7 +1466,7 @@ const COLECCIONES_NUBE = [
   ['ventas-importacion', 'maq-ventas-importacion', 'unico'], ['talleres', 'maq-talleres', 'lista'], ['instalaciones', 'maq-instalaciones', 'lista'],
   ['servicios', 'maq-servicios', 'lista'], ['operacion', 'maq-operacion', 'lista'], ['complementos', 'maq-complementos', 'mapa'],
   ['soportes', 'maq-soportes', 'lista'], ['kits', 'maq-kits', 'lista'], ['kits-sembrados', 'maq-kits-sembrados', 'unico'], ['rep-datos', 'rep-datos', 'mapa'],
-  ['mant-complementos', 'mant-complementos', 'mapa'], ['mant-trabajos', 'mant-trabajos', 'mapa'], ['mant-preventivos', 'mant-preventivos', 'mapa'], ['mant-ordenes', 'mant-ordenes', 'mapa'], ['presupuestos', 'presupuestos', 'mapa']
+  ['mant-complementos', 'mant-complementos', 'mapa'], ['mant-trabajos', 'mant-trabajos', 'mapa'], ['mant-preventivos', 'mant-preventivos', 'mapa'], ['mant-ordenes', 'mant-ordenes', 'mapa'], ['presupuestos', 'presupuestos', 'mapa'], ['tickets-propuestos', 'tickets-propuestos-locales', 'mapa']
 ].map(([col, k, forma, idDe]) => ({ col, key: PREF + k, forma, idDe }));
 /* Al llegar cambios de otra persona: se recargan los datos en memoria y se repinta sin perder el foco. */
 let repintadoRemoto = null;
@@ -1472,6 +1484,27 @@ NUBE.iniciar({ app: 'infra', prefijo: PREF, colecciones: COLECCIONES_NUBE, alRec
 NUBEUI.montar({ proyectos: 'Inicio de proyecto', tareas: 'Tarea', kanban: 'Kanban general', resultados: 'Resultados', eliminadas: 'Tarea eliminada', ventas: 'Venta',
   evidencias: 'Evidencia', 'evid-sin-clasificar': 'Archivo sin clasificar', 'ventas-importacion': 'Importación', talleres: 'Taller', instalaciones: 'Equipo entregado',
   servicios: 'Servicio', operacion: 'Equipo en operación', complementos: 'Ficha de máquina', soportes: 'Soporte', kits: 'Kit', 'kits-sembrados': 'Kits propuestos', 'rep-datos': 'Repuesto',
-  'mant-complementos': 'Verificación de máquina', 'mant-trabajos': 'Seguimiento de mantenimiento', 'mant-preventivos': 'Rutina preventiva', 'mant-ordenes': 'Trabajo de mantenimiento', presupuestos: 'Presupuesto' });
+  'mant-complementos': 'Verificación de máquina', 'mant-trabajos': 'Seguimiento de mantenimiento', 'mant-preventivos': 'Rutina preventiva', 'mant-ordenes': 'Trabajo de mantenimiento', presupuestos: 'Presupuesto', 'tickets-propuestos':'Ticket en preparación' });
 /* Al conectarse la base compartida (o al completarse la carga inicial) se repinta para mostrar el estado correcto. */
 { let previo = ''; NUBE.alCambiar(s => { const k = s.fase + '|' + s.nubeVacia; if (k !== previo) { previo = k; if (leerRuta().vista === 'maquinas') render(); } }); }
+
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.segFiltro){SEG.cambiarFiltro(el.dataset.segFiltro,el.value);render();}if(el.hasAttribute('data-seg-mes-input')&&/^\d{4}-\d{2}$/.test(el.value)){SEG.cambiarFiltro('mes',el.value);render();}});
+document.addEventListener('input',e=>{const el=e.target;if(el.hasAttribute('data-seg-busca')){const pos=el.selectionStart;SEG.cambiarFiltro('q',el.value);render();const next=document.querySelector('[data-seg-busca]');next?.focus();if(next?.type==='search')next.setSelectionRange(pos,pos);}});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-seg-mes],[data-seg-hoy],[data-seg-limpiar]');if(!el)return;if(el.hasAttribute('data-seg-mes'))SEG.cambiarMes(Number(el.dataset.segMes));if(el.hasAttribute('data-seg-hoy'))SEG.hoy();if(el.hasAttribute('data-seg-limpiar'))SEG.limpiar();render();});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-vinc-editar],[data-vinc-preparar],[data-vinc-cancelar]');if(!b)return;
+ if(b.hasAttribute('data-vinc-cancelar')){dlg.close();return;}
+ if(b.dataset.vincEditar)abrirDialogo(dlg,VINC.formVinculosHtml(b.dataset.vincEditar));
+ if(b.dataset.vincPreparar){if(MT.T.estado==='inicial')await MT.cargar();abrirDialogo(dlg,VINC.formTicketHtml(b.dataset.vincPreparar));}
+});
+document.addEventListener('submit',e=>{
+ const f=e.target;let result;
+ if(f.dataset.vincForm){e.preventDefault();result=VINC.actualizarVinculos(f.dataset.vincForm,[...f.querySelectorAll('[name=ticket]:checked')].map(x=>x.value));}
+ else if(f.dataset.vincTicket){e.preventDefault();result=VINC.prepararTicket(f.dataset.vincTicket,Object.fromEntries(new FormData(f)));}
+ else return;
+ if(result.error){const err=f.querySelector('.err');err.hidden=false;err.textContent=result.error;return;}
+ dlg.close();render();toast(result.existente?'El borrador ya existía; se conserva el mismo ticket.':'Vinculación guardada. Consulta el estado del guardado compartido.');
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-infra-nuevo],[data-infra-editar]');if(!b)return;abrirDialogo(dlg,INFRA.formHtml(b.dataset.infraNuevo||'',b.dataset.infraEditar||''));});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.hasAttribute('data-infra-form'))return;e.preventDefault();const result=INFRA.guardar(Object.fromEntries(new FormData(f)),f.dataset.infraForm||'');if(result.error){const err=f.querySelector('.err');err.textContent=result.error;err.hidden=false;return;}dlg.close();location.hash='#/mantenimiento/infraestructura/ticket/'+encodeURIComponent(result.orden.id);render();toast('Trabajo guardado en este navegador. Consulta el estado del guardado compartido.');});
+NUBE.alCambiar(s=>{if(s.fase==='listo'&&!s.nubeVacia&&incorporarAprobados())render();});

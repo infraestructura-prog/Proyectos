@@ -110,17 +110,17 @@ export function inicioHtml(r, ini, tareas, resultados) {
         ${ini.descripcion ? `<p class="pj-desc-lg">${esc(ini.descripcion)}</p>` : '<p class="vacio">Sin descripción registrada.</p>'}
         <dl class="pj-dl">
           <div class="full"><dt>Próxima acción</dt><dd>${ini.proximaAccion ? `<p class="prox">${esc(ini.proximaAccion)}</p>` : porDefinir}</dd></div>
-          <div><dt>Contribuye al macroobjetivo</dt><dd><a href="${rutaMacro(m.id)}">${esc(m.numero)} · ${esc(m.titulo)}</a></dd></div>
-          <div><dt>Prioridad</dt><dd>${prioPill(ini.prioridad)}${m.prioridad === 'critica' ? '<p class="nota">El macroobjetivo tiene prioridad crítica.</p>' : ''}</dd></div>
+          <div><dt>Contribuye al objetivo</dt><dd><a href="${rutaMacro(m.id)}">${esc(m.numero)} · ${esc(m.titulo)}</a></dd></div>
+          <div><dt>Prioridad</dt><dd>${prioPill(ini.prioridad)}${m.prioridad === 'critica' ? '<p class="nota">El ámbito original de este proyecto conserva su prioridad crítica.</p>' : ''}</dd></div>
           <div><dt>Responsable</dt><dd>${ini.responsable ? esc(ini.responsable) : '<span class="vacio">Por asignar</span>'}</dd></div>
           <div><dt>Fecha estimada</dt><dd>${ini.entrega ? `${fmtD(ini.entrega)} <span class="nota">· estimada, no es un compromiso confirmado</span>` : porDefinir}</dd></div>
           <div class="full"><dt>Colaboradores</dt><dd>${ini.colaboradores ? esc(ini.colaboradores) : '<span class="vacio">Sin colaboradores registrados</span>'}
             <p class="nota">Colaboran; no son responsables.</p></dd></div>
           <div class="full"><dt>Departamentos relacionados</dt><dd>${deptosHtml(ini.departamentos)}</dd></div>
           <div class="full"><dt>Colaboración necesaria</dt><dd>${ini.colaboracion ? esc(ini.colaboracion) : porDefinir}</dd></div>
-          ${r.relaciones.length ? `<div class="full"><dt>Relaciones</dt><dd><ul class="rg-rel">${r.relaciones.map(x => { const o = REGISTROS[x.id], om = macroDe(o); return `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <a href="${rutaRegistro(o)}">${esc(o.nombre)}</a>${om.id !== r.macro ? ` <small>(${om.numero})</small>` : ''} — ${esc(x.texto)}</span></li>`; }).join('')}</ul></dd></div>` : ''}
+          ${r.relaciones.length ? `<div class="full"><dt>Relaciones</dt><dd><ul class="rg-rel">${r.relaciones.map(x => { const o = REGISTROS[x.id], om = macroDe(o); return `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <a href="${rutaRegistro(o)}">${esc(o.nombre)}</a>${om.id !== macroDe(r).id ? ` <small>(${om.numero})</small>` : ''} — ${esc(x.texto)}</span></li>`; }).join('')}</ul></dd></div>` : ''}
           ${deps.length ? `<div class="full"><dt>Dependen de sus resultados</dt><dd><ul class="rg-rel">${deps.map(o => `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <a href="${rutaRegistro(o)}">${esc(o.nombre)}</a> — ${esc(o.relaciones.find(x => x.id === r.id).texto)}</span></li>`).join('')}</ul></dd></div>` : ''}
-          ${(m.notas || []).length ? `<div class="full"><dt>Notas del macroobjetivo</dt><dd><ul class="mo-notas">${m.notas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>` : ''}
+          ${(m.notas || []).length ? `<div class="full"><dt>Notas y antecedentes del proyecto</dt><dd><ul class="mo-notas">${m.notas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>` : ''}
           ${(m.antecedentes || []).length ? `<div class="full"><dt>Antecedentes</dt><dd><div class="mo-ant"><ul>${m.antecedentes.map(x => `<li><b>${esc(x.titulo)}</b> — ${esc(x.nota)}</li>`).join('')}</ul></div></dd></div>` : ''}
         </dl>
         <div class="pj-actions"><button type="button" class="btn btn-sm" data-act="editar-proyecto" data-pr="${r.id}">${I.edit}Editar datos ${inv ? 'de la investigación' : 'del proyecto'}</button></div>
