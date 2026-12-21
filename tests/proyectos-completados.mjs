@@ -31,3 +31,20 @@ assert(side.includes('href="#/proyectos/completados"'));assert(!side.includes('h
 assert(side.includes('href="'+rutaRegistro(REGISTROS['pi-censo'])+'"'));
 location.hash=rutaRegistro(REGISTROS['pi-canales']);assert.equal(leerRuta().slug,REGISTROS['pi-canales'].slug);
 console.log('PASS: clasificación automática, cero tareas activo, reapertura, estado confirmado, condicionados, pestañas/listas/barra lateral separadas y enlaces originales.');
+
+// Objetivos usa la misma clasificación; no elimina datos ni accesos del archivo.
+const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v))};
+const O=await import('../infraestructura/js/objetivos-propuestos.js');
+const enlace='href="'+rutaRegistro(REGISTROS['pi-canales'])+'"';
+const snapshot=JSON.stringify(done);
+assert(!O.objetivosHtml(done).includes(enlace));
+assert(O.objetivosHtml([{...done[0],estado:'todo'}]).includes(enlace));
+assert(O.objetivosHtml([{...done[0],porConfirmar:true}]).includes(enlace));
+assert(O.objetivosHtml([]).includes(enlace));
+const condicionado=REGISTROS['pc-mejora-termica'],ct=[{...t,proyecto:condicionado.id}];
+const clink='href="'+rutaRegistro(condicionado)+'"';
+assert(O.objetivosHtml(ct).includes(clink));
+assert(!O.objetivosHtml(ct,undefined,undefined,{[condicionado.id]:{ejecucion:{iniciada:true}}}).includes(clink));
+assert.equal(JSON.stringify(done),snapshot);
+assert(C.proyectosHtml(false,done,{},'completados').includes(enlace));
+console.log('PASS: Objetivos oculta completados, conserva archivo y datos, y restaura reabiertos; condicionados usan inicio real.');

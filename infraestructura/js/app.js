@@ -175,7 +175,7 @@ function render({ foco } = {}) {
     guardarPrefs(); return;
   }
   else {
-    html = NUEVA.objetivosHtml(tareas, r.macro, r.espacio);
+    html = NUEVA.objetivosHtml(tareas, r.macro, r.espacio, inicios);
     titulo = 'Objetivos';
   }
   $('#sidebar').innerHTML = C.sidebarHtml(S, ctx, tareas, inicios);
