@@ -1,3 +1,4 @@
+import {proyectoCompletado,separarProyectos} from './estado-proyectos.js';
 import {OBJETIVOS,objetivoDe} from "./jerarquia-catalogo.js";
 /* Componentes de Infraestructura: funciones puras que devuelven HTML.
    Patrones copiados de Manufactura (sidebar con selector de área, migas, filas/tarjetas de macroobjetivos, búsqueda),
@@ -45,20 +46,23 @@ function enlacesArea() {
 }
 
 /* ── Sidebar ── */
-export function sidebarHtml(S, ctx) {
+export function sidebarHtml(S, ctx, tareas = [], inicios = {}) {
   const r = ctx.ruta;
   const enObj = r.vista === 'objetivos';
   const secObj = "<li class=\"sb-item\"><a class=\"sb-link\" href=\"#/objetivos\">Objetivos</a><ol class=\"sb-indice\"><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-taller\"><span class=\"sb-idx-n\">01</span><span>Instalaciones y seguridad</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-activos\"><span class=\"sb-idx-n\">02</span><span>Mantenimiento y confiabilidad</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-maquinas\"><span class=\"sb-idx-n\">03</span><span>Inventario y postventa</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=nuevo-astra\"><span class=\"sb-idx-n\">04</span><span>Gemelo digital de Astra</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=mi-gestion\"><span class=\"sb-idx-n\">05</span><span>Software del departamento</span></a></li><li><a class=\"sb-idx\" href=\"#/objetivos?macro=nuevo-capacidades\"><span class=\"sb-idx-n\">06</span><span>Capacidades del departamento</span></a></li></ol></li>";
   const secLista = (sec, titulo, icono, filtro) => {
-    const items = OBJETIVOS.flatMap(m => m.registros.map(id => REGISTROS[id]).filter(filtro));
+    const candidatos = OBJETIVOS.flatMap(m => m.registros.map(id => REGISTROS[id]).filter(filtro));
+    const terminados = sec === 'proyectos' ? candidatos.filter(p=>proyectoCompletado(p,tareas,inicios[p.id])) : [];
+    const items = sec === 'proyectos' ? candidatos.filter(p=>!proyectoCompletado(p,tareas,inicios[p.id])) : candidatos;
     const abierta = S.sbSec[sec] !== false;
     const enSec = r.vista === sec || (r.vista === 'registro' && r.seccion === sec);
     return `<li class="sb-item ${enSec ? 'is-active' : ''}">
-      <div class="sb-row"><a class="sb-link" href="#/${sec}" ${r.vista === sec ? 'aria-current="page"' : ''}>${icono}<span>${titulo}</span></a>
+      <div class="sb-row"><a class="sb-link" href="#/${sec}" ${r.vista === sec && r.estado !== 'completados' ? 'aria-current="page"' : ''}>${icono}<span>${titulo}</span></a>
         <button type="button" class="sb-disclose" data-act="toggle-seccion" data-sec="${sec}" aria-expanded="${abierta}" aria-controls="sb-${sec}" aria-label="${abierta ? 'Ocultar' : 'Mostrar'} la lista de ${titulo.toLowerCase()}">${ICON.chev}</button></div>
       <ul id="sb-${sec}" class="sb-indice sb-proys" ${abierta ? '' : 'hidden'}>
         ${items.map(p => { const sel = r.vista === 'registro' && r.slug === p.slug; return `<li class="sb-proy ${sel ? 'is-sel' : ''}"><a class="sb-idx sb-proy-link" href="${rutaRegistro(p)}" ${sel ? 'aria-current="page"' : ''}>
           <span class="sb-idx-n">${macroDe(p).numero}</span><span>${esc(p.nombre)}</span>${p.tipo === 'condicionado' ? '<span class="sb-cond" title="Proyecto condicionado">C</span>' : ''}</a></li>`; }).join('')}
+        ${sec==='proyectos'?`<li class="sb-proy"><a class="sb-idx sb-proy-link" href="#/proyectos/completados" ${r.vista==='proyectos'&&r.estado==='completados'?'aria-current="page"':''}>Proyectos completados (${terminados.length})</a></li>`:''}
       </ul></li>`;
   };
   const secProy = secLista('proyectos', 'Proyectos', ICON.folder, x => x.tipo !== 'investigacion');
@@ -85,7 +89,7 @@ export function sidebarHtml(S, ctx) {
       </ul></li>`;
   };
   // Secciones pendientes: visibles y claramente identificadas, sin enlace.
-  const ICONO_SEC = { presupuestos: ICON.recibo, investigaciones: ICON.lupa, kanban: ICON.tablero, maquinas: ICON.engranaje, documentacion: ICON.doc, pendientes: ICON.bandeja };
+  const ICONO_SEC = { informes: ICON.doc, presupuestos: ICON.recibo, investigaciones: ICON.lupa, kanban: ICON.tablero, maquinas: ICON.engranaje, documentacion: ICON.doc, pendientes: ICON.bandeja };
   const pendiente = s => `<li class="sb-item"><span class="sb-link is-disabled" aria-disabled="true">${ICONO_SEC[s.id] || ICON.folder}<span>${esc(s.titulo)}</span>
       <span class="sb-soon">${s.etapa ? `Etapa ${s.etapa}` : 'Pendiente'}</span></span></li>`;
   let bloqueAnt = 1, adminVisto = false;
@@ -223,20 +227,25 @@ export function macroHtml(m, S, ctx) {
 }
 
 /* ── Proyectos o Investigaciones: lista agrupada por macroobjetivo ── */
-export function proyectosHtml(inv = false, tareas = []) {
-  const grupos = OBJETIVOS.map(m => ({ m, ps: m.registros.map(id => REGISTROS[id]).filter(r => (r.tipo === 'investigacion') === inv) })).filter(g => g.ps.length);
+export function proyectosHtml(inv = false, tareas = [], inicios = {}, estado = 'activos') {
+  const separacion = separarProyectos(Object.values(REGISTROS), tareas, inicios);
+  const completados = !inv && estado === 'completados';
+  const visibles = new Set((completados ? separacion.completados : separacion.activos).map(p => p.id));
+  const grupos = OBJETIVOS.map(m => ({ m, ps: m.registros.map(id => REGISTROS[id]).filter(r => (r.tipo === 'investigacion') === inv && (inv || visibles.has(r.id))) })).filter(g => g.ps.length);
   const total = grupos.reduce((s, g) => s + g.ps.length, 0);
-  const titulo = inv ? 'Investigaciones' : 'Proyectos';
+  const titulo = inv ? 'Investigaciones' : completados ? 'Proyectos completados' : 'Proyectos activos';
   const hab = p => (inv ? 'Inicio y Resultados' : 'Inicio y Kanban');
   return `${migasHtml([{ t: AREA.nombre, href: '#/objetivos' }, { t: titulo }])}
     <header class="pg-head"><p class="pg-kicker">${esc(AREA.nombre)}</p><h1 id="pg-titulo" tabindex="-1">${titulo}</h1>
       <p class="pg-intro">${inv ? `${plural(total, 'investigación', 'investigaciones')} por objetivo: reunir información, analizarla y obtener conclusiones. Consulta sus tareas, hallazgos y fuentes.`
         : `${plural(total, 'proyecto', 'proyectos')} por objetivo.`}</p></header>
+    ${!inv?`<nav class="pj-tabs archivo-proyectos-tabs" aria-label="Estado de los proyectos"><a href="#/proyectos" ${!completados?'aria-current="page"':''}>Activos (${separacion.activos.length})</a><a href="#/proyectos/completados" ${completados?'aria-current="page"':''}>Completados (${separacion.completados.length})</a></nav><p class="nota archivo-proyectos-nota">Un proyecto pasa a Completados cuando tiene tareas y todas están completadas con estado confirmado. Si se agrega o reabre una tarea pendiente, vuelve a Activos.</p>`:''}
+    ${!grupos.length?`<p class="vacio">${completados?'No hay proyectos completados.':'No hay proyectos activos.'}</p>`:''}
     ${grupos.map(g => `<section class="pj-grupo" data-macro="${g.m.id}" aria-labelledby="g-${g.m.id}">
-      <h2 class="pj-grupo-t" id="g-${g.m.id}"><a href="${rutaMacro(g.m.id)}"><span>${g.m.numero}</span>${esc(g.m.titulo)}</a></h2>
-      <ul class="pj-list">${g.ps.map(p => `<li class="pj-card">${tipoEtiqueta(p)}<h3><a href="${rutaRegistro(p)}">${esc(p.nombre)}</a></h3>
+      <div class="proyecto-grupo-head"><h2 class="pj-grupo-t" id="g-${g.m.id}"><span>${g.m.numero}</span>${esc(g.m.titulo)}</h2><a class="btn btn-sm" href="${rutaMacro(g.m.id)}">Ver objetivo</a></div>
+      <ul class="pj-list">${g.ps.map(p => `<li class="pj-card">${tipoEtiqueta(p)}<h3>${esc(p.nombre)}</h3>
         <p class="pj-meta">${plural(tareas.filter(t=>t.proyecto===p.id).length, "tarea guardada", "tareas guardadas")}${habilitado(p) ? ` · <b class="pj-hab">${hab(p)}</b>` : ' · Ficha preliminar'}</p>
-        ${p.condicion ? `<p class="pj-meta">${ICON.cond} ${esc(p.condicion)}</p>` : ''}</li>`).join('')}</ul></section>`).join('')}`;
+        ${p.condicion ? `<details class="acceso-contexto"><summary>Ver condición de inicio</summary><p class="pj-meta">${esc(p.condicion)}</p></details>` : ''}<div class="accesos-proyecto"><a class="btn btn-sm acceso-proyecto" href="${rutaRegistro(p)}">${inv?'Abrir investigación':'Abrir proyecto'}</a>${habilitado(p)?`<a class="btn btn-sm acceso-proyecto" href="${rutaRegistro(p,inv?'resultados':'kanban')}">${inv?'Ver resultados':'Ver tareas'}</a>`:''}</div></li>`).join('')}</ul></section>`).join('')}`;
 }
 
 /* ── Ficha preliminar de un registro: datos de la lista definitiva y sus actividades ──

@@ -1,3 +1,8 @@
+import {MODO_LOCAL} from './modo-local.js';
+import * as INFORMES from './informes-local.js';
+import * as CIERRE from './mant-cierre.js';
+import * as PN from './pres-creacion-local.js';
+import * as KG from './kanban-general.js';
 import {incorporarAprobados} from './incorporacion-presupuestos.js';
 import * as INFRA from "./mantenimiento-infraestructura.js";
 import * as VINC from "./vinculos-presupuestos.js";
@@ -51,6 +56,8 @@ let inicios = almacen.proyectos(), tareas = almacen.tareas(), resultados = almac
 let origen = almacen.origen(), estMig = almacen.migracion();   // Etapa 5: tarjetas del Kanban anterior y estado de la migración
 const guardarResultados = () => { if (!almacen.guardarResultados(resultados)) toast('No se pudo guardar en este navegador.'); };
 const S = {};
+let pnAdjuntos=[],pnLeyendo=false;
+let infAdjuntos=[],infLeyendo=false;
 function cargarEstado() {
   const p = almacen.prefs();
   S.vista = p.vista === 'tarjetas' ? 'tarjetas' : 'filas';
@@ -103,11 +110,11 @@ function render({ foco } = {}) {
       const pag = r.pagina || 'inicio';
       html = pag === 'kanban' ? P.kanbanHtml(reg, inicios[reg.id], tareasDe(reg.id), S)
         : pag === 'resultados' ? P.resultadosHtml(reg, inicios[reg.id], resultados[reg.id])
-          : P.inicioHtml(reg, inicios[reg.id], tareasDe(reg.id), resultados) + VINC.enlacesProyectoHtml(reg.id) + MV.origenesHtml(reg.id, MG.origenesDe(reg.id, origen));
+          : P.inicioHtml(reg, inicios[reg.id], tareasDe(reg.id), resultados) + VINC.enlacesProyectoHtml(reg.id) + INFORMES.enlacesProyectoHtml(reg.id) + MV.origenesHtml(reg.id, MG.origenesDe(reg.id, origen));
       titulo = `${pag === 'kanban' ? 'Kanban' : pag === 'resultados' ? 'Resultados' : 'Inicio'} · ${reg.nombre}`;
     } else { html = C.registroPaginaHtml(reg); titulo = reg.nombre; }
   } else if (r.vista === 'propuesta-local') { html=NUEVA.fichaLocalHtml(r.id); titulo='Propuesta';
-  } else if (r.vista === 'proyectos') { html = C.proyectosHtml(false, tareas); titulo = 'Proyectos'; }
+  } else if (r.vista === 'proyectos') { html = C.proyectosHtml(false, tareas, inicios, r.estado); titulo = r.estado==='completados'?'Proyectos completados':'Proyectos activos'; }
   else if (r.vista === 'investigaciones') { html = C.proyectosHtml(true, tareas); titulo = 'Investigaciones'; }
   else if (r.vista === 'maquinas') {
     // La hoja de máquinas se lee al entrar por primera vez (y con «Actualizar»); mientras tanto se muestra el estado.
@@ -133,12 +140,13 @@ function render({ foco } = {}) {
           : RSV.resumenHtml();
     titulo = `${MQ.VENTANAS.find(x => x.id === v).titulo} · Máquinas de simulación`;
   }
+  else if(r.vista==='informes'){if(r.id==='nuevo'||r.editar){infAdjuntos=r.editar?INFORMES.archivosDe(r.id):[];html=INFORMES.formHtml(r.editar?r.id:'',r.ticket);}else html=r.id?INFORMES.fichaHtml(r.id):INFORMES.listadoHtml(r.ticket);titulo='Informes';}
   else if (r.vista === 'presupuestos') {
     // Presupuestos (versión local): el primer registro se crea una sola vez; recargar no duplica ni sobrescribe.
     PR.asegurarSemilla();
     const pr = r.id ? PR.porId(r.id) : null;
-    html = r.id ? VINC.fichaHtml(r.id) : VINC.listadoHtml();
-    titulo = pr ? `${pr.titulo} · Presupuestos` : 'Presupuestos';
+    if(r.id==='nuevo'){pnAdjuntos=[];html=PN.formHtml();}else html=r.id ? VINC.fichaHtml(r.id)+PN.adjuntosHtml(r.id) : VINC.listadoHtml();
+    titulo = r.id==='nuevo'?'Nuevo presupuesto':pr ? `${pr.titulo} · Presupuestos` : 'Presupuestos';
   }
   else if (r.vista === 'mantenimiento') {
     // Mantenimiento: la captura fechada de Odoo se lee al entrar (solo lectura; no hay conexión en vivo).
@@ -151,14 +159,14 @@ function render({ foco } = {}) {
   }
   else if (r.vista === 'pendientes') { html = MV.pendientesHtml(origen, estMig, almacen.respaldo()); titulo = 'Pendientes de clasificación'; }
   else if (r.vista === 'ticket-local') { html=VINC.fichaTicketHtml(r.id); titulo='Ticket en preparación'; }
-  else if (r.vista === 'kanban') { html = SEG.kanbanHtml(tareas); titulo = 'Kanban general'; }
+  else if (r.vista === 'kanban') { html = KG.kanbanHtml(tareas,inicios,resultados); titulo = 'Kanban general'; }
   else if (r.vista === 'calendario') { html = SEG.calendarioHtml(tareas); titulo = 'Calendario'; }
   else if (r.vista === 'kanban-anterior') { html = KM.tableroHtml(ctx, tablero()); titulo = 'Tablero anterior de objetivos'; }
   else if (r.vista === 'modulo') {
     // Máquinas de simulación: el marco se conserva mientras sea la misma pestaña (no se recarga al re-pintar la sidebar).
     const s = SECCIONES.find(x => x.id === r.seccion);
     if (!r.sub) { location.replace(`#/${s.id}/vendidas`); return; }
-    $('#sidebar').innerHTML = C.sidebarHtml(S, ctx);
+    $('#sidebar').innerHTML = C.sidebarHtml(S, ctx, tareas, inicios);
     const cont = $('#contenido');
     cont.classList.add('es-modulo');
     if (!cont.querySelector(`iframe[data-mod="${CSS.escape(s.modulo)}"][data-sub="${CSS.escape(r.sub)}"]`)) { cont.innerHTML = C.moduloHtml(s, r.sub); ajustarMarco(); }
@@ -170,10 +178,11 @@ function render({ foco } = {}) {
     html = NUEVA.objetivosHtml(tareas, r.macro, r.espacio);
     titulo = 'Objetivos';
   }
-  $('#sidebar').innerHTML = C.sidebarHtml(S, ctx);
+  $('#sidebar').innerHTML = C.sidebarHtml(S, ctx, tareas, inicios);
   $('#contenido').classList.remove('es-modulo');
   const abiertos = new Set([...document.querySelectorAll('#contenido details[data-keep][open]')].map(d => d.dataset.keep));
   $('#contenido').innerHTML = html;
+  if(r.vista==='informes'&&(r.id==='nuevo'||r.editar))infPreview();
   document.querySelectorAll('#contenido details[data-keep]').forEach(d => { if (abiertos.has(d.dataset.keep)) d.open = true; });
   document.title = `${titulo} · ${AREA.nombre}`;
   ctx.nuevo = null;
@@ -1466,7 +1475,7 @@ const COLECCIONES_NUBE = [
   ['ventas-importacion', 'maq-ventas-importacion', 'unico'], ['talleres', 'maq-talleres', 'lista'], ['instalaciones', 'maq-instalaciones', 'lista'],
   ['servicios', 'maq-servicios', 'lista'], ['operacion', 'maq-operacion', 'lista'], ['complementos', 'maq-complementos', 'mapa'],
   ['soportes', 'maq-soportes', 'lista'], ['kits', 'maq-kits', 'lista'], ['kits-sembrados', 'maq-kits-sembrados', 'unico'], ['rep-datos', 'rep-datos', 'mapa'],
-  ['mant-complementos', 'mant-complementos', 'mapa'], ['mant-trabajos', 'mant-trabajos', 'mapa'], ['mant-preventivos', 'mant-preventivos', 'mapa'], ['mant-ordenes', 'mant-ordenes', 'mapa'], ['presupuestos', 'presupuestos', 'mapa'], ['tickets-propuestos', 'tickets-propuestos-locales', 'mapa']
+  ['mant-complementos', 'mant-complementos', 'mapa'], ['mant-trabajos', 'mant-trabajos', 'mapa'], ['mant-preventivos', 'mant-preventivos', 'mapa'], ['mant-ordenes', 'mant-ordenes', 'mapa'], ['presupuestos', 'presupuestos', 'mapa'], ['tickets-propuestos', 'tickets-propuestos-locales', 'mapa'], ['informes-mantenimiento','informes-mantenimiento','mapa']
 ].map(([col, k, forma, idDe]) => ({ col, key: PREF + k, forma, idDe }));
 /* Al llegar cambios de otra persona: se recargan los datos en memoria y se repinta sin perder el foco. */
 let repintadoRemoto = null;
@@ -1484,7 +1493,7 @@ NUBE.iniciar({ app: 'infra', prefijo: PREF, colecciones: COLECCIONES_NUBE, alRec
 NUBEUI.montar({ proyectos: 'Inicio de proyecto', tareas: 'Tarea', kanban: 'Kanban general', resultados: 'Resultados', eliminadas: 'Tarea eliminada', ventas: 'Venta',
   evidencias: 'Evidencia', 'evid-sin-clasificar': 'Archivo sin clasificar', 'ventas-importacion': 'Importación', talleres: 'Taller', instalaciones: 'Equipo entregado',
   servicios: 'Servicio', operacion: 'Equipo en operación', complementos: 'Ficha de máquina', soportes: 'Soporte', kits: 'Kit', 'kits-sembrados': 'Kits propuestos', 'rep-datos': 'Repuesto',
-  'mant-complementos': 'Verificación de máquina', 'mant-trabajos': 'Seguimiento de mantenimiento', 'mant-preventivos': 'Rutina preventiva', 'mant-ordenes': 'Trabajo de mantenimiento', presupuestos: 'Presupuesto', 'tickets-propuestos':'Ticket en preparación' });
+  'mant-complementos': 'Verificación de máquina', 'mant-trabajos': 'Seguimiento de mantenimiento', 'mant-preventivos': 'Rutina preventiva', 'mant-ordenes': 'Trabajo de mantenimiento', presupuestos: 'Presupuesto', 'tickets-propuestos':'Ticket en preparación', 'informes-mantenimiento':'Informe de trabajo' });
 /* Al conectarse la base compartida (o al completarse la carga inicial) se repinta para mostrar el estado correcto. */
 { let previo = ''; NUBE.alCambiar(s => { const k = s.fase + '|' + s.nubeVacia; if (k !== previo) { previo = k; if (leerRuta().vista === 'maquinas') render(); } }); }
 
@@ -1508,3 +1517,25 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-infra-nuevo],[data-infra-editar]');if(!b)return;abrirDialogo(dlg,INFRA.formHtml(b.dataset.infraNuevo||'',b.dataset.infraEditar||''));});
 document.addEventListener('submit',e=>{const f=e.target;if(!f.hasAttribute('data-infra-form'))return;e.preventDefault();const result=INFRA.guardar(Object.fromEntries(new FormData(f)),f.dataset.infraForm||'');if(result.error){const err=f.querySelector('.err');err.textContent=result.error;err.hidden=false;return;}dlg.close();location.hash='#/mantenimiento/infraestructura/ticket/'+encodeURIComponent(result.orden.id);render();toast('Trabajo guardado en este navegador. Consulta el estado del guardado compartido.');});
 NUBE.alCambiar(s=>{if(s.fase==='listo'&&!s.nubeVacia&&incorporarAprobados())render();});
+
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.kgFiltro){KG.cambiarFiltro(el.dataset.kgFiltro,el.value);render({foco:`[data-kg-filtro="${el.dataset.kgFiltro}"]`});}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-kg-limpiar]')){KG.limpiar();render();}});
+
+function pnPreview(){const out=document.querySelector('[data-pn-preview]');if(!out)return;out.innerHTML=pnAdjuntos.map((a,i)=>`<figure>${a.tipo.startsWith('image/')?`<img src="${C.esc(a.src)}" alt="${C.esc(a.nombre)}">`:a.tipo.startsWith('video/')?`<video controls preload="metadata" src="${C.esc(a.src)}"></video>`:'<p>Documento</p>'}<figcaption>${C.esc(a.nombre)} · ${(a.tamano/1024/1024).toFixed(2)} MB</figcaption><label>Descripción<input data-pn-caption="${i}" value="${C.esc(a.descripcion||'')}" maxlength="300"></label><button class="btn btn-sm" type="button" data-pn-quitar-archivo="${i}">Quitar archivo</button></figure>`).join('');}
+document.addEventListener('input',e=>{if(e.target.hasAttribute('data-pn-caption')){const a=pnAdjuntos[Number(e.target.dataset.pnCaption)];if(a)a.descripcion=e.target.value;}});
+document.addEventListener('click',e=>{const form=document.querySelector('[data-pn-form]');if(!form)return;if(e.target.closest('[data-pn-agregar]'))form.querySelector('[data-pn-partidas]').insertAdjacentHTML('beforeend',PN.filaHtml());const rem=e.target.closest('[data-pn-quitar]');if(rem)rem.closest('fieldset').remove();const file=e.target.closest('[data-pn-quitar-archivo]');if(file){pnAdjuntos.splice(Number(file.dataset.pnQuitarArchivo),1);pnPreview();}});
+document.addEventListener('change',async e=>{const form=e.target.closest('[data-pn-form]');if(!form)return;const error=form.querySelector('[data-pn-error]');
+ if(e.target.name==='ticketId'){const t=MT.ordenPorId(e.target.value);if(t){if(t.proyectoId)form.elements.proyectoId.value=t.proyectoId;const espacios=t.espaciosReferencia||[t.espacio];form.querySelectorAll('[name="espacio"]').forEach(c=>c.checked=espacios.includes(c.value));}}
+ if(!e.target.hasAttribute('data-pn-archivos'))return;const files=[...e.target.files];const msg=PN.validarArchivos([...pnAdjuntos.map(a=>({name:a.nombre,type:a.tipo,size:a.tamano})),...files]);if(msg){error.textContent=msg;e.target.value='';return;}pnLeyendo=true;error.textContent='Leyendo archivos…';
+ try{pnAdjuntos.push(...await PN.leerArchivos(files));pnPreview();error.textContent='';}catch(err){error.textContent=err.message;}finally{pnLeyendo=false;e.target.value='';}
+});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.hasAttribute('data-pn-form'))return;e.preventDefault();const msg=f.querySelector('[data-pn-error]');if(pnLeyendo){msg.textContent='Espera a que termine la carga de los archivos.';return;}const d=Object.fromEntries(new FormData(f));d.solicitudId=f.dataset.solicitud;d.espacios=[...f.querySelectorAll('[name="espacio"]:checked')].map(c=>c.value);d.partidas=[...f.querySelectorAll('.pn-partida')].map(row=>Object.fromEntries([...row.querySelectorAll('input')].map(i=>[i.name,i.value])));const result=PN.crear(d,pnAdjuntos,NUBE.autor()||S.syncAutor||'');if(result.error){msg.textContent=result.error;return;}location.hash='#/presupuestos/'+encodeURIComponent(result.id);render();toast(MODO_LOCAL?'Presupuesto creado en la prueba local.':'Presupuesto creado. Consulta el estado del guardado compartido.');});
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cierre-editar]');if(!b)return;const o=MT.ordenPorId(b.dataset.cierreEditar);if(o)abrirDialogo(dlg,CIERRE.formHtml(o));});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.hasAttribute('data-cierre-form'))return;e.preventDefault();const d=Object.fromEntries(new FormData(f));d.validar=f.elements.validar.checked;d.causaConfirmada=f.elements.causaConfirmada.checked;const result=CIERRE.guardar(f.dataset.cierreForm,d,NUBE.autor()||S.syncAutor);if(result.error){f.querySelector('[data-cierre-error]').textContent=result.error;return;}dlg.close();render();mtOrden(result.orden.id);toast(result.sinCambios?'Sin cambios.':'Reporte de cierre guardado.');});
+
+function infPreview(){const box=document.querySelector('[data-inf-preview]');if(!box)return;box.innerHTML=infAdjuntos.map((a,i)=>`<figure>${a.tipo.startsWith('image/')?`<img src="${C.esc(a.src)}" alt="${C.esc(a.nombre)}">`:a.tipo.startsWith('video/')?`<video controls preload="metadata" src="${C.esc(a.src)}"></video>`:'<p>Documento</p>'}<figcaption>${C.esc(a.nombre)}</figcaption><label>Descripción<input data-inf-caption="${i}" value="${C.esc(a.descripcion||'')}" maxlength="400"></label><label>Tipo de evidencia<select data-inf-categoria="${i}">${INFORMES.categorias.map(c=>`<option ${c===(a.categoria||'Sin clasificar')?'selected':''}>${C.esc(c)}</option>`).join('')}</select></label><button class="btn btn-sm" type="button" data-inf-quitar="${i}">Quitar archivo</button></figure>`).join('');}
+document.addEventListener('input',e=>{if(e.target.hasAttribute('data-inf-caption')){const a=infAdjuntos[Number(e.target.dataset.infCaption)];if(a)a.descripcion=e.target.value;}});
+document.addEventListener('click',e=>{const f=document.querySelector('[data-inf-form]');if(!f)return;const quitar=e.target.closest('[data-inf-quitar]');if(quitar){infAdjuntos.splice(Number(quitar.dataset.infQuitar),1);infPreview();}if(e.target.closest('[data-inf-cierre]')){const d=INFORMES.prellenar((f.querySelector('input[type=hidden][name=ticketId]')||f.querySelector('select[name=ticketId]')).value);for(const k of ['titulo','fechaTrabajo','ejecutor','trabajoRealizado','resultado','observaciones','prevencion'])if(f.elements[k])f.elements[k].value=d[k]||'';}});
+document.addEventListener('change',async e=>{const f=e.target.closest('[data-inf-form]');if(!f)return;const msg=f.querySelector('[data-inf-error]');if(e.target.hasAttribute('data-inf-categoria')){const a=infAdjuntos[Number(e.target.dataset.infCategoria)];if(a)a.categoria=e.target.value;return;}if(!e.target.hasAttribute('data-inf-archivos'))return;const files=[...e.target.files];const error=PN.validarArchivos([...infAdjuntos.map(a=>({name:a.nombre,type:a.tipo,size:a.tamano})),...files]);if(error){msg.textContent=error;e.target.value='';return;}infLeyendo=true;msg.textContent='Leyendo archivos…';try{infAdjuntos.push(...(await PN.leerArchivos(files)).map(a=>({...a,categoria:'Sin clasificar'})));infPreview();msg.textContent='';}catch(err){msg.textContent=err.message;}finally{infLeyendo=false;e.target.value='';}});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.hasAttribute('data-inf-form'))return;e.preventDefault();const msg=f.querySelector('[data-inf-error]');if(infLeyendo){msg.textContent='Espera a que se lean los archivos.';return;}const d=Object.fromEntries(new FormData(f));d.solicitudId=f.dataset.solicitud;const result=INFORMES.guardar(d,infAdjuntos,f.dataset.infForm,NUBE.autor()||S.syncAutor||'');if(result.error){msg.textContent=result.error;return;}location.hash='#/informes/'+encodeURIComponent(result.id);render();toast(MODO_LOCAL?'Informe guardado en la prueba local.':'Informe guardado. Consulta el estado del guardado compartido.');});

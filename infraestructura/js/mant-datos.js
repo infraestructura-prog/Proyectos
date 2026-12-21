@@ -1,3 +1,4 @@
+import * as CIERRE from './mant-cierre.js';
 /* Mantenimiento · datos.
    Fuente: captura fechada de Odoo (módulo Mantenimiento), consultada en solo lectura con la cuenta de Procesos.
    No es una conexión en vivo: la fecha de la captura se muestra siempre. Nada se escribe en Odoo.
@@ -284,6 +285,7 @@ export function guardarOrden(d, id, autor) {
     if (n.fechaCierre < n.fechaReporte) return { error: 'La fecha de cierre no puede ser anterior a la de reporte.' };
     if (n.estado === 'Completado' && !n.intervenciones) return { error: 'Para completar el trabajo describe la intervención realizada.' };
   } else n.fechaCierre = '';
+  if(actual?.reporteCierre&&['intervenciones','diagnostico','resultadoPruebas','repuestos','evidencias','fechaCierre','estado','atiende','costo','moneda'].some(k=>String(n[k]??'')!==String(actual[k]??'')))n.reporteCierre=CIERRE.invalidar(actual.reporteCierre,autor);
   const quien = str(autor, 80), ahora = new Date().toISOString();
   if (actual) {
     const cambios = Object.keys(CAMPOS_ORDEN).filter(k => JSON.stringify(n[k] ?? '') !== JSON.stringify(actual[k] ?? '')).map(k => ({ campo: k, antes: actual[k] ?? '', despues: n[k] ?? '' }));

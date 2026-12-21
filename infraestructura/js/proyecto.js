@@ -107,10 +107,11 @@ export function inicioHtml(r, ini, tareas, resultados) {
     <div class="pj-ficha">
       <section class="pj-sec" aria-labelledby="pj-desc-t">
         <h2 id="pj-desc-t" class="sr-only">Presentación</h2>
+        ${ini.responsable||ini.entrega||ini.proximaAccion?`<dl class="pj-dl proyecto-esencial">${ini.responsable?`<div><dt>Responsable</dt><dd>${esc(ini.responsable)}</dd></div>`:''}${ini.entrega?`<div><dt>Fecha estimada</dt><dd>${fmtD(ini.entrega)}</dd></div>`:''}${ini.proximaAccion?`<div class="full"><dt>Próxima acción</dt><dd>${esc(ini.proximaAccion)}</dd></div>`:''}</dl>`:'<p class="nota">Datos generales pendientes de completar.</p>'}<details class="mas" data-keep="proyecto-datos-${r.id}"><summary>Ver datos, colaboración y antecedentes</summary><div class="proyecto-detalle">
         ${ini.descripcion ? `<p class="pj-desc-lg">${esc(ini.descripcion)}</p>` : '<p class="vacio">Sin descripción registrada.</p>'}
         <dl class="pj-dl">
           <div class="full"><dt>Próxima acción</dt><dd>${ini.proximaAccion ? `<p class="prox">${esc(ini.proximaAccion)}</p>` : porDefinir}</dd></div>
-          <div><dt>Contribuye al objetivo</dt><dd><a href="${rutaMacro(m.id)}">${esc(m.numero)} · ${esc(m.titulo)}</a></dd></div>
+          <div><dt>Contribuye al objetivo</dt><dd><p>${esc(m.numero)} · ${esc(m.titulo)}</p><a class="btn btn-sm" href="${rutaMacro(m.id)}">Ver objetivo</a></dd></div>
           <div><dt>Prioridad</dt><dd>${prioPill(ini.prioridad)}${m.prioridad === 'critica' ? '<p class="nota">El ámbito original de este proyecto conserva su prioridad crítica.</p>' : ''}</dd></div>
           <div><dt>Responsable</dt><dd>${ini.responsable ? esc(ini.responsable) : '<span class="vacio">Por asignar</span>'}</dd></div>
           <div><dt>Fecha estimada</dt><dd>${ini.entrega ? `${fmtD(ini.entrega)} <span class="nota">· estimada, no es un compromiso confirmado</span>` : porDefinir}</dd></div>
@@ -118,34 +119,36 @@ export function inicioHtml(r, ini, tareas, resultados) {
             <p class="nota">Colaboran; no son responsables.</p></dd></div>
           <div class="full"><dt>Departamentos relacionados</dt><dd>${deptosHtml(ini.departamentos)}</dd></div>
           <div class="full"><dt>Colaboración necesaria</dt><dd>${ini.colaboracion ? esc(ini.colaboracion) : porDefinir}</dd></div>
-          ${r.relaciones.length ? `<div class="full"><dt>Relaciones</dt><dd><ul class="rg-rel">${r.relaciones.map(x => { const o = REGISTROS[x.id], om = macroDe(o); return `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <a href="${rutaRegistro(o)}">${esc(o.nombre)}</a>${om.id !== macroDe(r).id ? ` <small>(${om.numero})</small>` : ''} — ${esc(x.texto)}</span></li>`; }).join('')}</ul></dd></div>` : ''}
-          ${deps.length ? `<div class="full"><dt>Dependen de sus resultados</dt><dd><ul class="rg-rel">${deps.map(o => `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <a href="${rutaRegistro(o)}">${esc(o.nombre)}</a> — ${esc(o.relaciones.find(x => x.id === r.id).texto)}</span></li>`).join('')}</ul></dd></div>` : ''}
+          ${r.relaciones.length ? `<div class="full"><dt>Relaciones</dt><dd><ul class="rg-rel">${r.relaciones.map(x => { const o = REGISTROS[x.id], om = macroDe(o); return `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <span>${esc(o.nombre)}</span> <a class="btn btn-sm" href="${rutaRegistro(o)}">Abrir ${o.tipo==='investigacion'?'investigación':'proyecto'}</a>${om.id !== macroDe(r).id ? ` <small>(${om.numero})</small>` : ''} — ${esc(x.texto)}</span></li>`; }).join('')}</ul></dd></div>` : ''}
+          ${deps.length ? `<div class="full"><dt>Dependen de sus resultados</dt><dd><ul class="rg-rel">${deps.map(o => `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <span>${esc(o.nombre)}</span> <a class="btn btn-sm" href="${rutaRegistro(o)}">Abrir ${o.tipo==='investigacion'?'investigación':'proyecto'}</a> — ${esc(o.relaciones.find(x => x.id === r.id).texto)}</span></li>`).join('')}</ul></dd></div>` : ''}
           ${(m.notas || []).length ? `<div class="full"><dt>Notas y antecedentes del proyecto</dt><dd><ul class="mo-notas">${m.notas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>` : ''}
           ${(m.antecedentes || []).length ? `<div class="full"><dt>Antecedentes</dt><dd><div class="mo-ant"><ul>${m.antecedentes.map(x => `<li><b>${esc(x.titulo)}</b> — ${esc(x.nota)}</li>`).join('')}</ul></div></dd></div>` : ''}
         </dl>
+        </div></details>
         <div class="pj-actions"><button type="button" class="btn btn-sm" data-act="editar-proyecto" data-pr="${r.id}">${I.edit}Editar datos ${inv ? 'de la investigación' : 'del proyecto'}</button></div>
       </section>
       <section class="pj-sec pj-res" aria-labelledby="pj-res-t">
         <h2 id="pj-res-t">Resumen de actividades</h2>
         <p class="pj-big"><b>${res.hechas}</b> de ${plural(res.total, 'tarea completada', 'tareas completadas')}</p>
         <div class="prog" role="img" aria-label="${res.pct} % de tareas completadas"><span style="width:${res.pct}%"></span></div>
+        ${res.bloqueadas.length?`<p class="proyecto-alertas">${res.bloqueadas.length} ${res.bloqueadas.length===1?'tarea bloqueada':'tareas bloqueadas'}</p>`:''}<details class="mas" data-keep="proyecto-avance-${r.id}"><summary>Ver avance y tareas pendientes</summary><div class="proyecto-detalle">
         <p class="nota">${res.pct} % de tareas completadas: cuenta tareas, no mide el esfuerzo ejecutado.</p>
         ${distHtml(res)}
         ${res.porConfirmar ? `<p class="nota"><span class="pend">Estado por confirmar</span> ${plural(res.porConfirmar, 'tarea', 'tareas')} sin estado de ejecución confirmado.</p>` : ''}
         <div class="pj-res-row">
           <div><h3>Bloqueos activos</h3>${res.bloqueadas.length ? `${res.parcial ? `<p class="warn">${I.lock} Bloqueo parcial: las demás tareas pueden continuar.</p>` : ''}
-            <ul class="pj-mini">${res.bloqueadas.map(t => `<li><a href="${enlaceTarea(t)}">${esc(t.titulo)}</a>${t.bloqueo ? `<small>${esc(t.bloqueo.motivo)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="vacio">Sin bloqueos activos.</p>'}</div>
-          <div><h3>Destacadas pendientes</h3>${res.destacadasPend.length ? `<ul class="pj-mini">${res.destacadasPend.map(t => `<li><span class="star-mini" aria-hidden="true">${ICON.star}</span><a href="${enlaceTarea(t)}">${esc(t.titulo)}</a><small>${esc(colTitulo(t.estado))}</small></li>`).join('')}</ul>` : '<p class="vacio">Ninguna.</p>'}</div>
+            <ul class="pj-mini">${res.bloqueadas.map(t => `<li><span>${esc(t.titulo)}</span> <a class="btn btn-sm" href="${enlaceTarea(t)}">Ver tarea</a>${t.bloqueo ? `<small>${esc(t.bloqueo.motivo)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="vacio">Sin bloqueos activos.</p>'}</div>
+          <div><h3>Destacadas pendientes</h3>${res.destacadasPend.length ? `<ul class="pj-mini">${res.destacadasPend.map(t => `<li><span class="star-mini" aria-hidden="true">${ICON.star}</span><span>${esc(t.titulo)}</span> <a class="btn btn-sm" href="${enlaceTarea(t)}">Ver tarea</a><small>${esc(colTitulo(t.estado))}</small></li>`).join('')}</ul>` : '<p class="vacio">Ninguna.</p>'}</div>
         </div>
+        </div></details>
         ${!res.total && r.sinActividades ? `<p class="aviso sin-act">${esc(r.sinActividades)}</p>` : ''}
-        ${inv ? `<div class="rs-teaser"><h3>Resultados</h3><p>${concChip(resultados[r.id])} · ${plural(resultados[r.id].fuentes.length, 'fuente', 'fuentes')}</p></div>
-          <a class="btn btn-primary pj-kbtn" href="${rutaRegistro(r, 'resultados')}">Ver resultados ${ICON.arrow}</a>`
-          : `<a class="btn btn-primary pj-kbtn" href="${rutaRegistro(r, 'kanban')}">Abrir el Kanban del proyecto ${ICON.arrow}</a>`}
+        ${inv ? `<details class="mas" data-keep="investigacion-resultados-${r.id}"><summary>Ver resumen de resultados</summary><div class="rs-teaser"><h3>Resultados</h3><p>${concChip(resultados[r.id])} · ${plural(resultados[r.id].fuentes.length, 'fuente', 'fuentes')}</p></div></details>
+          <a class="btn btn-primary pj-kbtn" href="${rutaRegistro(r, 'resultados')}">Ver resultados</a>`
+          : `<a class="btn btn-primary pj-kbtn" href="${rutaRegistro(r, 'kanban')}">Ver tareas</a>`}
       </section>
     </div>
-    ${inv ? listaTareasHtml(r, tareas) : ''}`;
+    ${inv ? `<details class="mas investigacion-tareas" data-keep="investigacion-tareas-${r.id}"><summary>Ver tareas de la investigación (${tareas.length})</summary><div class="proyecto-detalle">${listaTareasHtml(r,tareas)}</div></details>` : ''}`;
 }
-
 /* ── Kanban ── */
 function tarjetaHtml(t) {
   const extra = [t.prioridad ? esc(prioTitulo(t.prioridad)) : '', t.fecha ? fmtD(t.fecha) : ''].filter(Boolean).join(' · ');
@@ -337,7 +340,7 @@ export function resultadosHtml(r, ini, res) {
       </section>
       <section class="pj-sec" aria-labelledby="rs-dep-t">
         <h2 id="rs-dep-t">Alimenta a</h2>
-        ${deps.length ? `<ul class="rg-rel">${deps.map(o => `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <a href="${rutaRegistro(o)}">${esc(o.nombre)}</a> — ${esc(o.relaciones.find(x => x.id === r.id).texto)}${o.condicion ? `<small>Condición: ${esc(o.condicion)}</small>` : ''}</span></li>`).join('')}</ul>
+        ${deps.length ? `<ul class="rg-rel">${deps.map(o => `<li>${ICON.enlace}<span>${tipoEtiqueta(o)} <span>${esc(o.nombre)}</span> <a class="btn btn-sm" href="${rutaRegistro(o)}">Abrir ${o.tipo==='investigacion'?'investigación':'proyecto'}</a> — ${esc(o.relaciones.find(x => x.id === r.id).texto)}${o.condicion ? `<small>Condición: ${esc(o.condicion)}</small>` : ''}</span></li>`).join('')}</ul>
           <p class="nota">Aprobar la conclusión no inicia esos proyectos: su condición se resuelve en su propio Inicio.</p>` : '<p class="vacio">Ningún proyecto depende de sus resultados.</p>'}
       </section>
     </div>

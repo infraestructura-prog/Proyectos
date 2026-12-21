@@ -1,3 +1,5 @@
+import {seccionesHtml} from './mant-ticket-vista.js';
+import * as CIERRE from './mant-cierre.js';
 import * as TP from './trabajos-presupuestos.js';
 /* Mantenimiento · vistas (Etapa 2: Máquinas del taller y fichas).
    Lo desconocido se muestra como pendiente; nada se completa por suposición. */
@@ -252,36 +254,9 @@ function trabajoCard(t) {
 
 /* Ficha de un trabajo del dashboard. */
 export function fichaOrdenHtml(o) {
-  const t = MT.trabajosAbiertos().concat(MT.historialTrabajos()).find(x => x.id === o.id) || {};
-  const det = (titulo, x) => (x ? `<details class="mas" open><summary>${titulo}</summary><p class="pre">${esc(x)}</p></details>` : '');
-  const e = MT.equipoPorId(o.equipoId);
-  return `<div class="dlg-head"><div><p class="dlg-kicker">${esc(nomEqId(o.equipoId))} · Trabajo ${esc(o.id)}</p><h2 id="dlg-titulo">${esc(o.titulo)}</h2></div><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar">×</button></div>
-    <div class="dlg-body mq-ficha mt-ficha">
-      ${TP.bloquePresupuestoHtml(o.id)}
-      ${o.estadoFuente ? `<p class="nota">${esc(o.estadoFuente)}</p>` : ''}
-      ${o.origenOdoo ? `<p class="mt-fuente-mini">Pasado al dashboard desde la solicitud #${o.origenOdoo} de Odoo, que no se modificó.</p>` : ''}
-      <dl class="org-dl">
-        ${fila('Equipo', e ? `<button type="button" class="mq-link" data-act="mt-ficha" data-eid="${esc(e.id)}">${esc(nomEqId(e.id))}</button>` : 'Sin equipo')}
-        ${fila('Estado', `${esc(o.estado)}${MT.ordenAbierta(o) ? '' : ` · cerrado el ${fd(o.fechaCierre)}`}`)}
-        ${fila('Tipo · prioridad', `${esc(o.tipo)} · ${esc(o.prioridad)}`)}
-        ${fila('Quién lo atiende', atiendeT(t.id ? t : o))}
-        ${fila('Próxima acción', o.proximaAccion ? esc(o.proximaAccion) : pend('Pendiente de definir'))}
-        ${fila('Bloqueo o dependencia', o.bloqueo ? `<span class="mt-aviso-txt">${esc(o.bloqueo)}</span>` : '<span class="nota">Sin bloqueo documentado</span>')}
-        ${fila('Fecha de reporte', fd(o.fechaReporte) || '—')}
-        ${fila('Fecha prevista', fd(o.fechaPrevista) || '<span class="nota">Sin fecha</span>')}
-      </dl>
-      <h3 class="rp-h">Detalle</h3>
-      ${det('Descripción', o.descripcion)}${det('Diagnóstico', o.diagnostico)}${det('Intervenciones realizadas', o.intervenciones)}
-      <dl class="org-dl">
-        ${fila('Repuestos utilizados', o.repuestos ? `<span class="pre">${esc(o.repuestos)}</span>` : pend('Sin registrar'))}
-        ${fila('Costo', o.costo !== null && o.costo !== undefined ? `${esc(String(o.costo))} ${esc(o.moneda || '')}` : pend('Sin registrar'))}
-        ${fila('Evidencias', o.evidencias ? `<span class="pre">${esc(o.evidencias)}</span>` : pend('Sin evidencias'))}
-        ${fila('Resultado de pruebas', o.resultadoPruebas ? `<span class="pre">${esc(o.resultadoPruebas)}</span>` : pend('Sin registrar'))}
-      </dl>
-      <details class="mas"><summary>Historial de cambios (${(o.historial || []).length})</summary><ol class="hist">${(o.historial || []).slice().reverse().map(h => `<li><span class="nota">${esc(fdt(h.fecha))}</span>${h.autor ? ` · ${esc(h.autor)}` : ''}: ${h.nota ? esc(h.nota) : h.cambios.map(c => `${esc(MT.etiquetaCampoOrden(c.campo))} → ${esc(String(c.despues || 'vacío'))}`).join('; ')}</li>`).join('')}</ol></details>
-    </div>
-    <div class="dlg-foot"><button type="button" class="btn btn-ghost tk-borrar" data-mt="eliminar-orden">Eliminar trabajo</button><span class="sp"></span><button type="button" class="btn btn-primary" data-mt="editar-orden">Editar</button></div>`;
+  return `<div class="dlg-head"><div><p class="dlg-kicker">Ticket de mantenimiento</p><h2 id="dlg-titulo">${esc(o.titulo)}</h2><span class="mq-chip c-otra">${esc(o.estado)}</span></div><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar">×</button></div><div class="dlg-body mq-ficha mt-ficha">${seccionesHtml(o)}</div><div class="dlg-foot"><button type="button" class="btn btn-ghost tk-borrar" data-mt="eliminar-orden">Eliminar trabajo</button><span class="sp"></span><button type="button" class="btn btn-primary" data-mt="editar-orden">Editar datos</button></div>`;
 }
+
 export function formOrdenHtml(o, equipoId, autor) {
   const v = o || { equipoId: equipoId || '', titulo: '', tipo: 'Correctivo', prioridad: 'Normal', estado: 'Nuevo', atiende: '', fechaReporte: hoy(), fechaPrevista: '', bloqueo: '', proximaAccion: '',
     descripcion: '', diagnostico: '', intervenciones: '', repuestos: '', costo: null, moneda: '', evidencias: '', resultadoPruebas: '', fechaCierre: '' };
@@ -321,9 +296,9 @@ export function formOrdenHtml(o, equipoId, autor) {
 /* Ficha de una solicitud de Odoo (consulta). Si está abierta, se puede pasar al dashboard. */
 export function fichaTrabajoHtml(s) {
   const e = MT.equipoDeSolicitud(s), gestionada = MT.ordenDeOdoo(s.odooId);
-  const det = (t, x) => (x ? `<details class="mas" open><summary>${t}</summary><p class="pre">${esc(x)}</p></details>` : '');
-  return `<div class="dlg-head"><div><p class="dlg-kicker">${esc(nomEqId(e ? e.id : ''))} · Solicitud #${s.odooId} en Odoo</p><h2 id="dlg-titulo">${esc(s.asunto)}</h2></div><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar">×</button></div>
-    <div class="dlg-body mq-ficha mt-ficha">
+  const det = (t, x) => (x ? `<details class="mas"><summary>${t}</summary><p class="pre">${esc(x)}</p></details>` : '');
+  return `<div class="dlg-head"><div><p class="dlg-kicker">${esc(nomEqId(e ? e.id : ''))} · Solicitud #${s.odooId} en Odoo</p><h2 id="dlg-titulo">${esc(s.asunto)}</h2><span class="mq-chip c-otra">${esc(s.etapa)}</span></div><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar">×</button></div>
+    <div class="dlg-body mq-ficha mt-ficha"><details class="mas ticket-categoria"><summary>Datos del trabajo y origen</summary><div class="ticket-categoria-cuerpo">
       <p class="mt-fuente-mini">Datos de Odoo al ${esc(fdt(MT.T.fuente.capturado))} (captura, no en vivo). Solo consulta.</p>
       ${gestionada ? `<p class="mt-aviso">Este trabajo se gestiona en el dashboard: <button type="button" class="mq-link" data-act="mt-orden" data-oid="${esc(gestionada.id)}">ver el trabajo ${esc(gestionada.id)}</button>.</p>` : ''}
       ${s.clase !== 'real' ? `<p class="mt-aviso">Registro de ${s.clase} en Odoo: ${esc(s.motivoClase)} Queda fuera de los indicadores.</p>` : ''}
@@ -337,14 +312,14 @@ export function fichaTrabajoHtml(s) {
         ${fila('Cierre en Odoo', fd(s.fechaCierre) || (s.abierta ? '<span class="nota">Abierta</span>' : '—'))}
         ${fila('Sistema · componente', esc([s.sistema, s.componente].filter(Boolean).join(' · ')) || pend('Sin dato'))}
       </dl>
-      <h3 class="rp-h">Detalle</h3>
-      ${det('Descripción original', s.descripcion)}${det('Falla reportada', s.falla)}${det('Diagnóstico (modo de falla)', s.modoFalla)}${det('Intervención realizada', s.accion)}
+      </div></details><details class="mas ticket-categoria"><summary>Ejecución y diagnóstico</summary><div class="ticket-categoria-cuerpo">
+      ${det('Descripción original', s.descripcion)}${det('Falla reportada', s.falla)}${det('Diagnóstico (modo de falla)', s.modoFalla)}${det('Intervención realizada', s.accion)}</div></details><details class="mas ticket-categoria"><summary>Costos, documentos y evidencias</summary><div class="ticket-categoria-cuerpo">
       <dl class="org-dl">
         ${fila('Costos registrados', s.presupuesto.length ? `<ul class="mt-pres">${s.presupuesto.map(p => `<li>${esc(p.concepto)}: ${p.precio ? esc(String(p.precio)) : '—'}${p.referencia ? ` <small class="nota">(referencia ${esc(String(p.referencia))})</small>` : ''}</li>`).join('')}</ul><small class="nota">Presupuesto en Odoo; moneda no indicada.</small>` : pend('Sin costos registrados'))}
         ${s.ticket ? fila('Documento vinculado', `${esc(s.ticket)} <small class="nota">(Incidencias de Odoo)</small>`) : ''}
         ${fila('Evidencias', s.adjuntos.length ? s.adjuntos.map(a => `${esc(a.nombre)} <small class="nota">${a.kb} KB · en Odoo</small>`).join(', ') : pend('Sin evidencias adjuntas'))}
         ${fila('Registro original', `<a href="${esc(MT.urlOdooSolicitud(s))}" target="_blank" rel="noopener noreferrer">Abrir en Odoo</a> <small class="nota">(requiere sesión)</small>`)}
-      </dl>
+      </dl></div></details>
     </div>
     ${s.clase === 'real' && s.abierta && !gestionada ? '<div class="dlg-foot"><span class="sp"></span><button type="button" class="btn btn-primary" data-mt="gestionar">Gestionar en el dashboard</button></div>' : ''}`;
 }

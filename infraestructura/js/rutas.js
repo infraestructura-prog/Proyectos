@@ -20,11 +20,12 @@ export function leerRuta() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
   const p = new URLSearchParams(query);
+  if (seg[0] === 'proyectos' && seg[1] === 'completados' && seg.length === 2) return {vista:'proyectos',seccion:'proyectos',estado:'completados'};
   if ((seg[0] === 'proyectos' || seg[0] === 'investigaciones') && seg[1]) {
     return { vista: 'registro', seccion: seg[0], slug: seg[1], pagina: ['kanban', 'inicio', 'resultados'].includes(seg[2]) ? seg[2] : '', tarea: p.get('tarea') || '' };
   }
   if (seg[0] === 'propuesta-local') return { vista: 'propuesta-local', id: seg[1] || '' };
-  if (seg[0] === 'proyectos') return { vista: 'proyectos', seccion: 'proyectos' };
+  if (seg[0] === 'proyectos') return { vista: 'proyectos', seccion: 'proyectos', estado:'activos' };
   if (seg[0] === 'investigaciones') return { vista: 'investigaciones', seccion: 'investigaciones' };
   if (seg[0] === 'ticket-local') return {vista:'ticket-local',id:seg[1]||''};
   if (seg[0] === 'calendario') return {vista:'calendario'};
@@ -37,6 +38,7 @@ export function leerRuta() {
     const v = { vendidas: 'postventa', referencia: 'resumen' }[seg[1]] || seg[1] || 'resumen';
     return { vista: 'maquinas', seccion: 'maquinas', ventana: ['resumen', 'postventa', 'stock', 'operacion'].includes(v) ? v : 'resumen', sub: seg[2] || '' };
   }
+  if(seg[0]==='informes')return {vista:'informes',seccion:'informes',id:seg[1]||'',editar:seg[2]==='editar',ticket:p.get('ticket')||''};
   if (seg[0] === 'presupuestos') return { vista: 'presupuestos', seccion: 'presupuestos', id: seg[1] || '' };
   if (seg[0] === 'mantenimiento') {
     // Mantenimiento: Resumen · Máquinas del taller · Mantenimientos.
