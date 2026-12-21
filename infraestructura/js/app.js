@@ -977,7 +977,7 @@ function mtGestionar(sid) {
 function mtOrden(id) {
   if(INFRA.trabajos().some(t=>t.id===id)){location.hash='#/mantenimiento/infraestructura/ticket/'+encodeURIComponent(id);return;}
   const o = MT.ordenPorId(id); if (!o) { toast('El trabajo ya no existe.'); return; }
-  abrirDialogo(dlg, MTV.fichaOrdenHtml(o) + VINC.enlacesTicketHtml(o.id), `[data-act="mt-orden"][data-oid="${CSS.escape(id)}"]`);
+  abrirDialogo(dlg, MTV.fichaOrdenHtml(o), `[data-act="mt-orden"][data-oid="${CSS.escape(id)}"]`);
   const ed = dlg.querySelector('[data-mt="editar-orden"]'), el = dlg.querySelector('[data-mt="eliminar-orden"]');
   if (ed) ed.addEventListener('click', () => mtFormOrden(o, o.equipoId));
   if (el) el.addEventListener('click', () => confirmar(`¿Eliminar «${o.titulo}»?`, '<p>El trabajo y su historial de cambios se eliminan para todo el equipo. No se puede deshacer. Si el trabajo terminó, es mejor marcarlo «Completado» o «Cancelado».</p>', 'Eliminar', () => {
@@ -1254,7 +1254,7 @@ document.addEventListener('click', e => {
     case 'pr-aprobar': prAprobar(b.dataset.pid); break;
     case 'mt-orden-nuevo': mtFormOrden(null, b.dataset.eid || S.mtTEquipo || ''); break;
     case 'mt-gestionar': mtGestionar(b.dataset.sid); break;
-    case 'mt-t-limpiar': S.mtTBusca = ''; S.mtTEquipo = ''; S.mtTCat = ''; S.mtTPrio = ''; S.mtTResp = ''; S.mtTEtapa = ''; render({ foco: '[data-act="mt-t-busca"]' }); break;
+    case 'mt-t-limpiar': S.mtTBusca = ''; S.mtTEquipo = ''; S.mtTCat = ''; S.mtTPrio = ''; S.mtTResp = ''; S.mtTEtapa = ''; S.mtTPres = ''; S.mtTAmbito = ''; render({ foco: '[data-act="mt-t-busca"]' }); break;
     case 'vt-localizar': vtLocalizar(b.dataset.vid); break;
     case 'vt-ubicacion': { const v = VT.ventaPorId(b.dataset.vid); if (v) vtUbicacion(v); break; }
     case 'vt-mapa-todas': MVT.verTodas(VTV.ventasFiltradas(S)); break;
@@ -1348,7 +1348,7 @@ document.addEventListener('change', e => {
   if (el.dataset.act === 'rep-filtro') { S.repFiltro = el.value; render({ foco: '[data-act="rep-filtro"]' }); }
   if (el.dataset.act === 'pv-estado') { S.pvEstado = el.value; render({ foco: '[data-act="pv-estado"]' }); }
   if (el.dataset.act === 'pv-oper') { S.pvOper = el.value; render({ foco: '[data-act="pv-oper"]' }); }
-  { const m = { 'mt-t-equipo': 'mtTEquipo', 'mt-t-cat': 'mtTCat', 'mt-t-prio': 'mtTPrio', 'mt-t-resp': 'mtTResp', 'mt-t-etapa': 'mtTEtapa' }[el.dataset.act]; if (m) { S[m] = el.value; render({ foco: `[data-act="${el.dataset.act}"]` }); } }
+  { const m = { 'mt-t-equipo': 'mtTEquipo', 'mt-t-cat': 'mtTCat', 'mt-t-prio': 'mtTPrio', 'mt-t-resp': 'mtTResp', 'mt-t-etapa': 'mtTEtapa', 'mt-t-pres': 'mtTPres', 'mt-t-ambito': 'mtTAmbito' }[el.dataset.act]; if (m) { S[m] = el.value; render({ foco: `[data-act="${el.dataset.act}"]` }); } }
   if (el.dataset.act === 'mt-cat' || el.dataset.act === 'mt-cond') { S[el.dataset.act === 'mt-cat' ? 'mtCat' : 'mtCond'] = el.value; render({ foco: `[data-act="${el.dataset.act}"]` }); }
   if (['vt-ciudad', 'vt-doc', 'vt-alerta'].includes(el.dataset.act)) { S[{ 'vt-ciudad': 'vtCiudad', 'vt-doc': 'vtDoc', 'vt-alerta': 'vtAlerta' }[el.dataset.act]] = el.value; render({ foco: `[data-act="${el.dataset.act}"]` }); }
   if (el.dataset.act === 'maq-asignar' && el.value) { const er = MD.asignar(el.dataset.kit, el.dataset.pos, el.value); render(); toast(er || 'Unidad asignada al kit.'); }

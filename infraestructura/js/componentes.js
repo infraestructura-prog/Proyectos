@@ -74,7 +74,7 @@ export function sidebarHtml(S, ctx) {
         ${VENT_MAQ.map(([id, t, h]) => { const sel = enSec && r.ventana === id; return `<li class="sb-proy ${sel ? 'is-sel' : ''}"><a class="sb-idx sb-proy-link" href="${h}" ${sel ? 'aria-current="page"' : ''}><span>${t}</span></a></li>`; }).join('')}
       </ul></li>`;
   };
-  const VENT_MANT = [['resumen', 'Resumen', '#/mantenimiento'], ['maquinas', 'Máquinas del taller', '#/mantenimiento/maquinas'], ['trabajos', 'Trabajos de máquinas', '#/mantenimiento/trabajos'], ['infraestructura', 'Infraestructura', '#/mantenimiento/infraestructura']];
+  const VENT_MANT = [['resumen', 'Resumen', '#/mantenimiento'], ['maquinas', 'Máquinas del taller', '#/mantenimiento/maquinas'], ['trabajos', 'Trabajos', '#/mantenimiento/trabajos'], ['infraestructura', 'Infraestructura', '#/mantenimiento/infraestructura']];
   const secMant = () => {
     const abierta = S.sbSec.mantenimiento !== false, enSec = r.vista === 'mantenimiento';
     return `<li class="sb-item ${enSec ? 'is-active' : ''}">

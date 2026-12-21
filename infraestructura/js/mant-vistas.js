@@ -1,3 +1,4 @@
+import * as TP from './trabajos-presupuestos.js';
 /* Mantenimiento · vistas (Etapa 2: Máquinas del taller y fichas).
    Lo desconocido se muestra como pendiente; nada se completa por suposición. */
 import { esc, plural, migasHtml } from './componentes.js';
@@ -11,7 +12,7 @@ export const PREVENTIVOS_ACTIVOS = false;
 export const VENTANAS_MANT = [
   { id: 'resumen', titulo: 'Resumen', ruta: '#/mantenimiento' },
   { id: 'maquinas', titulo: 'Máquinas del taller', ruta: '#/mantenimiento/maquinas' },
-  { id: 'trabajos', titulo: 'Trabajos de máquinas', ruta: '#/mantenimiento/trabajos' },
+  { id: 'trabajos', titulo: 'Trabajos', ruta: '#/mantenimiento/trabajos' },
   { id: 'infraestructura', titulo: 'Infraestructura', ruta: '#/mantenimiento/infraestructura' }
 ];
 const pend = (t = 'Pendiente') => `<span class="mq-pend">${esc(t)}</span>`;
@@ -26,8 +27,8 @@ export function cabeceraMant(ventana) {
   const v = VENTANAS_MANT.find(x => x.id === ventana);
   return `${migasHtml([{ t: AREA.nombre, href: '#/objetivos' }, { t: 'Mantenimiento', href: ventana === 'resumen' ? '' : '#/mantenimiento' }, ...(ventana === 'resumen' ? [] : [{ t: v.titulo }])].filter(x => x.t))}
     <header class="pj-head ficha-head mq-head">
-      <p class="pg-kicker">${esc(AREA.nombre)} · Máquinas del taller</p>
-      <h1 id="pg-titulo" tabindex="-1">${ventana === 'resumen' ? 'Mantenimiento' : esc(v.titulo)}</h1>
+      <p class="pg-kicker">${esc(AREA.nombre)} · Mantenimiento</p>
+      <h1 id="pg-titulo" tabindex="-1">${ventana === 'resumen' ? 'Mantenimiento' : ventana === 'trabajos' ? 'Trabajos y presupuestos' : esc(v.titulo)}</h1>
       <nav class="pj-tabs mq-tabs" aria-label="Ventanas de Mantenimiento">${VENTANAS_MANT.map(x => `<a href="${x.ruta}" ${x.id === ventana ? 'aria-current="page"' : ''}>${esc(x.titulo)}</a>`).join('')}</nav>
     </header>${fuenteHtml()}`;
 }
@@ -229,44 +230,9 @@ function filtrar(S, l) {
       && (!tt.length || tt.every(w => fold([t.titulo, t.resumen, t.bloqueo, t.proximaAccion, nomEqId(t.equipoId)].join(' ')).includes(w))); });
 }
 export function trabajosHtml(S) {
-  if (MT.T.estado !== 'listo') return `${cabeceraMant('trabajos')}<p class="vacio">${MT.T.estado === 'error' ? 'Sin datos.' : 'Cargando…'}</p>`;
-  const todosAb = MT.trabajosAbiertos(), todosHi = MT.historialTrabajos(), otras = MT.T.solicitudes.filter(s => s.clase !== 'real');
-  const ab = filtrar(S, todosAb), hi = filtrar(S, todosHi);
-  const filtrado = !!(S.mtTEquipo || S.mtTCat || S.mtTPrio || S.mtTEtapa || S.mtTResp || String(S.mtTBusca || '').trim());
-  const responsables = [...new Set([...todosAb, ...todosHi].map(t => t.atiende || 'sin-asignar'))];
-  const estados = [...new Set([...MT.ESTADOS_ABIERTOS, ...MT.ESTADOS_CERRADOS, ...MT.T.etapas.map(x => x.nombre)])];
-  const opt = (v, t, sel) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`;
-  const pendOdoo = ab.filter(t => t.fuente === 'odoo'), abDash = ab.filter(t => t.fuente === 'dashboard');
-  return `${cabeceraMant('trabajos')}
-    <div class="mq-barra"><p class="nota mt-alcance" aria-live="polite">${filtrado ? `<b>Mostrando ${ab.length} de ${todosAb.length} abiertos y ${hi.length} de ${todosHi.length} en el historial.</b>` : `<b>${plural(todosAb.length, 'trabajo abierto', 'trabajos abiertos')} · ${todosHi.length} en el historial.</b>`}
-      Los trabajos se gestionan en el dashboard; el historial de Odoo se conserva como consulta.${otras.length ? ` ${otras.length} registros de prueba o plantilla de Odoo quedan aparte.` : ''}</p>
-      <span class="sp"></span><button type="button" class="btn btn-primary" data-act="mt-orden-nuevo">+ Nuevo trabajo</button></div>
-    <div class="mq-barra mt-filtros">
-      <label class="mq-filtro"><span class="sr-only">Buscar trabajo</span><input type="search" data-act="mt-t-busca" value="${esc(S.mtTBusca || '')}" placeholder="Trabajo, falla, bloqueo…" autocomplete="off"></label>
-      <label class="mq-filtro"><span class="sr-only">Equipo</span><select data-act="mt-t-equipo">${opt('', 'Todos los equipos', S.mtTEquipo)}${MT.maquinas().slice().sort((a, b) => (a.codigo || 'ZZ').localeCompare(b.codigo || 'ZZ')).map(e => opt(e.id, `${e.codigo} · ${e.nombreCorto}`, S.mtTEquipo)).join('')}</select></label>
-      <label class="mq-filtro"><span class="sr-only">Categoría</span><select data-act="mt-t-cat">${opt('', 'Todas las categorías', S.mtTCat)}${MT.categorias().map(c => opt(c, c, S.mtTCat)).join('')}</select></label>
-      <label class="mq-filtro"><span class="sr-only">Prioridad</span><select data-act="mt-t-prio">${opt('', 'Cualquier prioridad', S.mtTPrio)}${['Crítica', 'Alta', 'Normal', 'Baja', 'Muy baja'].map(p => opt(p, p, S.mtTPrio)).join('')}</select></label>
-      <label class="mq-filtro"><span class="sr-only">Responsable</span><select data-act="mt-t-resp">${opt('', 'Cualquier responsable', S.mtTResp)}${responsables.map(r => opt(r, r === 'sin-asignar' ? 'Sin asignar' : r, S.mtTResp)).join('')}</select></label>
-      <label class="mq-filtro"><span class="sr-only">Estado o etapa</span><select data-act="mt-t-etapa">${opt('', 'Cualquier estado', S.mtTEtapa)}${estados.map(x => opt(x, x, S.mtTEtapa)).join('')}</select></label>
-      ${filtrado ? '<button type="button" class="btn btn-sm btn-ghost" data-act="mt-t-limpiar">Quitar filtros</button>' : ''}
-    </div>
-    <section class="pj-sec" aria-labelledby="mt-ab"><h2 id="mt-ab">Trabajos abiertos (${ab.length})</h2>
-      ${abDash.length ? `<ul class="mt-trab">${abDash.map(trabajoCard).join('')}</ul>` : `<p class="vacio">${filtrado ? 'Ningún trabajo abierto coincide con los filtros.' : 'No hay trabajos abiertos en el dashboard. Usa «+ Nuevo trabajo» para registrar uno.'}</p>`}
-      ${pendOdoo.length ? `<h3 class="rp-h">Abiertos en Odoo, sin pasar al dashboard (${pendOdoo.length})</h3>
-        <p class="nota">Para editarlos aquí, pásalos al dashboard: se copian con referencia a Odoo y Odoo no se modifica.</p>
-        <ul class="mt-trab">${pendOdoo.map(trabajoCard).join('')}</ul>` : ''}
-    </section>
-    <section class="pj-sec" aria-labelledby="mt-hi"><h2 id="mt-hi">Historial (${hi.length})</h2>
-      ${hi.length ? `<div class="tabla-wrap"><table class="map-tabla mq-tabla"><thead><tr><th>Equipo</th><th>Trabajo</th><th>Origen</th><th>Tipo</th><th>Prioridad</th><th>Estado</th><th>Cierre</th></tr></thead><tbody>
-        ${hi.map(t => `<tr><td>${esc(nomEqId(t.equipoId))}</td><td><button type="button" class="mq-link" data-act="${t.act}" ${t.fuente === 'odoo' ? 'data-sid' : 'data-oid'}="${esc(t.id)}"><b>${esc(t.titulo)}</b></button></td>
-          <td>${chipOrigen(t)}</td><td>${esc(t.tipo)}</td><td>${esc(t.prioridad)}</td><td>${esc(t.estado)}</td><td>${fd(t.fechaCierre) || '—'}${t.fuente === 'odoo' && t.fechaEjecucion ? `<br><small class="nota">ejecución según Odoo ${fd(t.fechaEjecucion)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
-        <p class="nota">Un trabajo «Completado» o «Reparado» es historial: no confirma por sí solo que la máquina esté operativa.</p>`
-        : `<p class="vacio">${filtrado ? 'Ningún registro del historial coincide con los filtros.' : 'Sin historial.'}</p>`}
-    </section>
-    ${PREVENTIVOS_ACTIVOS ? preventivosHtml(S) : ''}
-    ${otras.length ? `<details class="mas"><summary>Registros de prueba o plantilla en Odoo (${otras.length}) · fuera de las cifras</summary>
-      <ul class="vt-evid">${otras.map(s => `<li><b>${esc(s.asunto)}</b> <small class="nota">· ${esc(nomEqId((MT.equipoDeSolicitud(s) || {}).id))} · ${esc(s.etapa)} · ${s.clase}: ${esc(s.motivoClase)}</small></li>`).join('')}</ul></details>` : ''}`;
+  return cabeceraMant('trabajos') + TP.panelHtml(S);
 }
+
 function trabajoCard(t) {
   const dash = t.fuente === 'dashboard';
   return `<li class="mq-card mt-card mt-trab-card ${t.bloqueo ? 'bloq' : ''}"><div class="mq-card-body">
@@ -291,6 +257,8 @@ export function fichaOrdenHtml(o) {
   const e = MT.equipoPorId(o.equipoId);
   return `<div class="dlg-head"><div><p class="dlg-kicker">${esc(nomEqId(o.equipoId))} · Trabajo ${esc(o.id)}</p><h2 id="dlg-titulo">${esc(o.titulo)}</h2></div><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar">×</button></div>
     <div class="dlg-body mq-ficha mt-ficha">
+      ${TP.bloquePresupuestoHtml(o.id)}
+      ${o.estadoFuente ? `<p class="nota">${esc(o.estadoFuente)}</p>` : ''}
       ${o.origenOdoo ? `<p class="mt-fuente-mini">Pasado al dashboard desde la solicitud #${o.origenOdoo} de Odoo, que no se modificó.</p>` : ''}
       <dl class="org-dl">
         ${fila('Equipo', e ? `<button type="button" class="mq-link" data-act="mt-ficha" data-eid="${esc(e.id)}">${esc(nomEqId(e.id))}</button>` : 'Sin equipo')}
