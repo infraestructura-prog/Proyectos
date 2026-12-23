@@ -14,3 +14,18 @@ assert(page.includes('Responsable de prueba'));assert(page.includes('Próxima ac
 assert(!/<details[^>]*data-keep="proyecto-(?:datos|avance)-[^>]*\sopen(?:\s|>)/.test(page));
 assert(page.includes('href="#/proyectos/reparacion-canales/kanban"'));assert(page.includes('Ver tareas'));assert(page.includes('data-act="editar-proyecto"'));
 assert.equal(JSON.stringify([...store]),before);console.log('PASS: accesos de proyecto/presupuesto/tareas como botones, importes y aprobación visibles, detalles cerrados con información intacta y sin cambios de datos.');
+
+// El alcance de extintores es Oficinas y Almacenes; no Taller ni Tienda.
+const objetivos=N.objetivosHtml([]);
+const bloque=(inicio,fin)=>objetivos.split('data-keep="nuevo-'+inicio+'"')[1].split(fin?'data-keep="nuevo-'+fin+'"':'data-keep="nuevo-objetivo-1"')[0];
+for(const espacio of [['Taller','Oficinas'],['Tienda','Almacenes']]){
+ assert(!bloque(...espacio).includes('nuevo-pi-extintores'));
+ assert(!bloque(...espacio).includes('nuevo-ii-extintores'));
+}
+for(const espacio of [['Oficinas','Tienda'],['Almacenes',null]]){
+ assert(bloque(...espacio).includes('nuevo-pi-extintores'));
+ assert(bloque(...espacio).includes('nuevo-ii-extintores'));
+}
+assert.equal((objetivos.match(/data-keep="nuevo-pi-extintores"/g)||[]).length,2);
+assert(bloque('Taller','Oficinas').includes('nuevo-propuesta-mantenimiento-toldos'));
+console.log('PASS: extintores solo en Oficinas y Almacenes; mismo proyecto e investigación, resto del Taller conservado.');
