@@ -1,0 +1,3 @@
+import fs from 'node:fs';
+import {almacen} from '../infraestructura/js/almacen.js';
+export function memoryBase(){const rows=JSON.parse(fs.readFileSync(new URL('./fixtures/infraestructura-base.json',import.meta.url))).registros;const map=new Map();for(const col of ['proyectos','tareas','resultados','presupuestos','mant-ordenes']){const rs=rows.filter(r=>r.coleccion===col&&r.datos);map.set('ccs-infraestructura-v2:'+col,JSON.stringify(col==='tareas'?rs.map(r=>r.datos):Object.fromEntries(rs.map(r=>[r.id,r.datos]))));}globalThis.localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};almacen.proyectos();almacen.tareas();almacen.resultados();return map;}

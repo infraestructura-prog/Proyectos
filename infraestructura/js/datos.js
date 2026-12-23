@@ -23,7 +23,8 @@ export const SECCIONES = [
     descripcion: 'Máquinas del taller y sus mantenimientos, desde una captura fechada de Odoo (solo lectura).' },
   { id: 'presupuestos', titulo: 'Presupuestos', bloque: 2, activa: true, descripcion: 'Presupuestos de intervenciones y servicios del taller.' },
   {id:'informes',titulo:'Informes',bloque:2,activa:true,descripcion:'Resultados y evidencias de trabajos realizados.'},
-  { id: 'documentacion', titulo: 'Documentación', bloque: 2 },
+  { id: 'documentacion', titulo: 'Documentación', bloque: 2, activa: true },
+  { id: 'capacitacion', titulo: 'Capacitación', bloque: 2, activa: true },
   { id: 'pendientes', titulo: 'Pendientes de clasificación', admin: true, activa: true }
 ];
 

@@ -1,3 +1,4 @@
+import * as EDITOR from './editor-ui.js';
 import {MODO_LOCAL} from './modo-local.js';
 import * as INFORMES from './informes-local.js';
 import * as CIERRE from './mant-cierre.js';
@@ -46,7 +47,8 @@ const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esMovil = () => window.matchMedia('(max-width: 900px)').matches;
 const macroIds = new Set(MACROOBJETIVOS.map(m => m.id));
-const registros = Object.values(REGISTROS);
+EDITOR.preparar();
+let registros = Object.values(REGISTROS);
 const ahora = () => new Date().toISOString();
 const uid = p => p + '-' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36));
 const fmtD = s => (s ? s.split('-').reverse().join('/') : 'sin fecha');
@@ -110,7 +112,7 @@ function render({ foco } = {}) {
       const pag = r.pagina || 'inicio';
       html = pag === 'kanban' ? P.kanbanHtml(reg, inicios[reg.id], tareasDe(reg.id), S)
         : pag === 'resultados' ? P.resultadosHtml(reg, inicios[reg.id], resultados[reg.id])
-          : P.inicioHtml(reg, inicios[reg.id], tareasDe(reg.id), resultados) + VINC.enlacesProyectoHtml(reg.id) + INFORMES.enlacesProyectoHtml(reg.id) + MV.origenesHtml(reg.id, MG.origenesDe(reg.id, origen));
+          : P.inicioHtml(reg, inicios[reg.id], tareasDe(reg.id), resultados) + EDITOR.recursosProyectoHtml(reg.id) + VINC.enlacesProyectoHtml(reg.id) + INFORMES.enlacesProyectoHtml(reg.id) + MV.origenesHtml(reg.id, MG.origenesDe(reg.id, origen));
       titulo = `${pag === 'kanban' ? 'Kanban' : pag === 'resultados' ? 'Resultados' : 'Inicio'} · ${reg.nombre}`;
     } else { html = C.registroPaginaHtml(reg); titulo = reg.nombre; }
   } else if (r.vista === 'propuesta-local') { html=NUEVA.fichaLocalHtml(r.id); titulo='Propuesta';
@@ -141,6 +143,7 @@ function render({ foco } = {}) {
     titulo = `${MQ.VENTANAS.find(x => x.id === v).titulo} · Máquinas de simulación`;
   }
   else if(r.vista==='informes'){if(r.id==='nuevo'||r.editar){infAdjuntos=r.editar?INFORMES.archivosDe(r.id):[];html=INFORMES.formHtml(r.editar?r.id:'',r.ticket);}else html=r.id?INFORMES.fichaHtml(r.id):INFORMES.listadoHtml(r.ticket);titulo='Informes';}
+  else if (['documentacion','capacitacion'].includes(r.vista)) {html=EDITOR.paginaRecursosHtml(r.vista);titulo=r.vista==='documentacion'?'Documentación':'Capacitación';}
   else if (r.vista === 'presupuestos') {
     // Presupuestos (versión local): el primer registro se crea una sola vez; recargar no duplica ni sobrescribe.
     PR.asegurarSemilla();
@@ -1469,6 +1472,7 @@ alCambiarRuta();
 /* ── Guardado compartido (Supabase): envía solos los cambios y recibe los de los demás ── */
 const PREF = 'ccs-infraestructura-v2:';
 const COLECCIONES_NUBE = [
+  ['catalogo-editable', 'catalogo-editable', 'unico'], ['documentacion-editable', 'documentacion-editable', 'mapa'], ['capacitacion-editable', 'capacitacion-editable', 'mapa'],
   ['proyectos', 'proyectos', 'mapa'], ['tareas', 'tareas', 'lista'], ['kanban', 'kanban-macroobjetivos', 'mapa'], ['resultados', 'resultados', 'mapa'],
   ['eliminadas', 'tareas-eliminadas', 'lista', x => x && x.tarea && x.tarea.id],
   ['ventas', 'maq-ventas', 'lista'], ['evidencias', 'maq-evidencias', 'lista'], ['evid-sin-clasificar', 'maq-evid-sin-clasificar', 'lista'],
@@ -1480,6 +1484,7 @@ const COLECCIONES_NUBE = [
 /* Al llegar cambios de otra persona: se recargan los datos en memoria y se repinta sin perder el foco. */
 let repintadoRemoto = null;
 function recibirCambiosNube() {
+  EDITOR.preparar(); registros=Object.values(REGISTROS); macroIds.clear(); MACROOBJETIVOS.forEach(m=>macroIds.add(m.id));
   inicios = almacen.proyectos(); tareas = almacen.tareas(); resultados = almacen.resultados(); tableroMem = null;
   clearTimeout(repintadoRemoto);
   repintadoRemoto = setTimeout(() => {
@@ -1490,7 +1495,7 @@ function recibirCambiosNube() {
   }, 250);
 }
 NUBE.iniciar({ app: 'infra', prefijo: PREF, colecciones: COLECCIONES_NUBE, alRecibir: recibirCambiosNube });
-NUBEUI.montar({ proyectos: 'Inicio de proyecto', tareas: 'Tarea', kanban: 'Kanban general', resultados: 'Resultados', eliminadas: 'Tarea eliminada', ventas: 'Venta',
+NUBEUI.montar({ 'catalogo-editable':'Objetivos, proyectos e investigaciones', 'documentacion-editable':'Documentación', 'capacitacion-editable':'Capacitación', proyectos: 'Inicio de proyecto', tareas: 'Tarea', kanban: 'Kanban general', resultados: 'Resultados', eliminadas: 'Tarea eliminada', ventas: 'Venta',
   evidencias: 'Evidencia', 'evid-sin-clasificar': 'Archivo sin clasificar', 'ventas-importacion': 'Importación', talleres: 'Taller', instalaciones: 'Equipo entregado',
   servicios: 'Servicio', operacion: 'Equipo en operación', complementos: 'Ficha de máquina', soportes: 'Soporte', kits: 'Kit', 'kits-sembrados': 'Kits propuestos', 'rep-datos': 'Repuesto',
   'mant-complementos': 'Verificación de máquina', 'mant-trabajos': 'Seguimiento de mantenimiento', 'mant-preventivos': 'Rutina preventiva', 'mant-ordenes': 'Trabajo de mantenimiento', presupuestos: 'Presupuesto', 'tickets-propuestos':'Ticket en preparación', 'informes-mantenimiento':'Informe de trabajo' });
@@ -1539,3 +1544,6 @@ document.addEventListener('input',e=>{if(e.target.hasAttribute('data-inf-caption
 document.addEventListener('click',e=>{const f=document.querySelector('[data-inf-form]');if(!f)return;const quitar=e.target.closest('[data-inf-quitar]');if(quitar){infAdjuntos.splice(Number(quitar.dataset.infQuitar),1);infPreview();}if(e.target.closest('[data-inf-cierre]')){const d=INFORMES.prellenar((f.querySelector('input[type=hidden][name=ticketId]')||f.querySelector('select[name=ticketId]')).value);for(const k of ['titulo','fechaTrabajo','ejecutor','trabajoRealizado','resultado','observaciones','prevencion'])if(f.elements[k])f.elements[k].value=d[k]||'';}});
 document.addEventListener('change',async e=>{const f=e.target.closest('[data-inf-form]');if(!f)return;const msg=f.querySelector('[data-inf-error]');if(e.target.hasAttribute('data-inf-categoria')){const a=infAdjuntos[Number(e.target.dataset.infCategoria)];if(a)a.categoria=e.target.value;return;}if(!e.target.hasAttribute('data-inf-archivos'))return;const files=[...e.target.files];const error=PN.validarArchivos([...infAdjuntos.map(a=>({name:a.nombre,type:a.tipo,size:a.tamano})),...files]);if(error){msg.textContent=error;e.target.value='';return;}infLeyendo=true;msg.textContent='Leyendo archivos…';try{infAdjuntos.push(...(await PN.leerArchivos(files)).map(a=>({...a,categoria:'Sin clasificar'})));infPreview();msg.textContent='';}catch(err){msg.textContent=err.message;}finally{infLeyendo=false;e.target.value='';}});
 document.addEventListener('submit',e=>{const f=e.target;if(!f.hasAttribute('data-inf-form'))return;e.preventDefault();const msg=f.querySelector('[data-inf-error]');if(infLeyendo){msg.textContent='Espera a que se lean los archivos.';return;}const d=Object.fromEntries(new FormData(f));d.solicitudId=f.dataset.solicitud;const result=INFORMES.guardar(d,infAdjuntos,f.dataset.infForm,NUBE.autor()||S.syncAutor||'');if(result.error){msg.textContent=result.error;return;}location.hash='#/informes/'+encodeURIComponent(result.id);render();toast(MODO_LOCAL?'Informe guardado en la prueba local.':'Informe guardado. Consulta el estado del guardado compartido.');});
+
+EDITOR.configurarGuardado(()=>{const e=NUBE.estado();if(e.fase!=='listo'||e.nubeVacia)throw Error('Espera a que termine de cargar el guardado compartido antes de guardar cambios.');});
+EDITOR.montar(()=>{macroIds.clear(); MACROOBJETIVOS.forEach(m=>macroIds.add(m.id));registros=Object.values(REGISTROS);inicios=almacen.proyectos();tareas=almacen.tareas();resultados=almacen.resultados();render();});

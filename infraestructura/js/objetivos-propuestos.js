@@ -19,3 +19,5 @@ export function objetivosHtml(tareas,macro,espacio,inicios={}){espacioActivo=esp
 export function fichaLocalHtml(id){if(VISTAS[id])return `<a class="btn" href="#/presupuestos/${esc(id)}">Abrir presupuesto en el módulo</a>`;const p=PROPUESTAS[id];return `<a class="btn btn-sm" href="#/objetivos">Volver a objetivos</a><section class="nuevo-proposito">${VISTAS[id]|| (p?`<p class="pg-kicker">${esc(p.tipo||'Proyecto propuesto')} · Propuesto</p><h1>${esc(p.titulo)}</h1><p>${esc(p.nota||'Alcance y responsables pendientes de definir.')}</p>${nodosHtml(p.children)}<div class="accesos-proyecto">${botonesPresupuestos(id)}</div>`:'<h1>Referencia no encontrada</h1>')}</section>`;}
 
 export function indicePropuestas(){return Object.entries(PROPUESTAS).map(([id,p])=>({tipo:"local",id,titulo:p.titulo,ruta:"Propuesta · "+(p.tipo||"Proyecto")}));}
+
+export const ESTRUCTURA_LOCAL={textos:TEXTOS,arbol:ARBOL,legado:LEGADO};

@@ -39,6 +39,7 @@ export function leerRuta() {
     return { vista: 'maquinas', seccion: 'maquinas', ventana: ['resumen', 'postventa', 'stock', 'operacion'].includes(v) ? v : 'resumen', sub: seg[2] || '' };
   }
   if(seg[0]==='informes')return {vista:'informes',seccion:'informes',id:seg[1]||'',editar:seg[2]==='editar',ticket:p.get('ticket')||''};
+  if (['documentacion','capacitacion'].includes(seg[0])) return {vista:seg[0],seccion:seg[0]};
   if (seg[0] === 'presupuestos') return { vista: 'presupuestos', seccion: 'presupuestos', id: seg[1] || '' };
   if (seg[0] === 'mantenimiento') {
     // Mantenimiento: Resumen · Máquinas del taller · Mantenimientos.

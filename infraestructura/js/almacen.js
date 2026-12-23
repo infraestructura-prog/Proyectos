@@ -94,14 +94,14 @@ export const almacen = {
     Object.keys(REGISTROS).forEach(id => {
       out[id] = normInicio(obj[id]);
       // Al habilitarse un proyecto, sus valores iniciales (solo los que da la lista) llenan campos vacíos una única vez.
-      if (HABILITADOS.has(id) && !out[id].sembrado) {
+      if (HABILITADOS.has(id) && !out[id].sembrado && !(REGISTROS[id].editorCreado && !obj[id])) {
         const ini = REGISTROS[id].inicial || {};
         ['prioridad', 'responsable', 'proximaAccion', 'descripcion'].forEach(k => { if (ini[k] && !out[id][k]) out[id][k] = ini[k]; });
         out[id].sembrado = true; cambio = true;
         out[id].historial.push({ fecha: new Date().toISOString(), tipo: 'carga', nota: `Proyecto habilitado con Inicio y Kanban.${ini.nota ? ` ${ini.nota}` : ''}` });
       }
     });
-    if (cambio) escribir(K.proyectos, out);
+    if (cambio) escribir(K.proyectos, Object.fromEntries(Object.entries(out).filter(([id]) => !REGISTROS[id].editorCreado || obj[id])));
     return out;
   },
   guardarProyectos(o) { return escribir(K.proyectos, o); },
