@@ -93,8 +93,8 @@ export function fichaHtml(id) {
     ${pr.observaciones ? `<section class="pj-sec pr-sec"><h2>Observaciones</h2><p class="pre">${esc(pr.observaciones)}</p></section>` : ''}
     ${proy ? `<p class="nota pr-proy">Proyecto relacionado: <a href="${rutaRegistro(proy)}">${esc(proy.nombre)}</a> (Mejorar el taller). La aprobación del presupuesto no cambia el estado del proyecto.</p>` : ''}
     </div>
-    ${ev ? `<aside class="pj-sec pr-sec pr-lateral" aria-labelledby="pr-ev"><h2 id="pr-ev">Evidencia del estado actual</h2>
-      <p class="nota">Fotos y videos del ${esc(fd(ev.fecha))}. Toca una foto para verla en grande.</p>
+    ${ev ? `<aside class="pj-sec pr-sec pr-lateral" aria-labelledby="pr-ev"><h2 id="pr-ev">${esc(ev.titulo || 'Evidencia del estado actual')}</h2>
+      <p class="nota">${ev.nota ? esc(ev.nota) : `Fotos y videos del ${esc(fd(ev.fecha))}. Toca una foto para verla en grande.`}</p>
       <ul class="pr-evid">${ev.archivos.map(x => x.tipo === 'video'
         ? `<li><video controls preload="none" playsinline poster="${esc(x.portada || '')}" src="${esc(x.src)}" aria-label="${esc(x.texto)}"></video></li>`
         : `<li><a href="${esc(x.src)}" target="_blank" rel="noopener"><img src="${esc(x.src)}" alt="${esc(x.texto)}" loading="lazy"></a></li>`).join('')}</ul>

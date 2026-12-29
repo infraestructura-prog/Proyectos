@@ -31,7 +31,7 @@ export const EVIDENCIAS = {
     { tipo: 'video', src: EV + 'video-2.mp4', portada: EV + 'video-2.jpg', texto: 'Video 2 · detalle del borde de la canal' }
   ] }
 };
-export const evidencias = id => EVIDENCIAS[id] || null;
+export const evidencias = id => { const ev=leer()[id]?.referenciasVisuales; return ev && Array.isArray(ev.archivos) && ev.archivos.length ? ev : EVIDENCIAS[id] || null; };
 function semilla() {
   return {
     id: ID_CANALES, titulo: 'Reparación de las canales del taller',

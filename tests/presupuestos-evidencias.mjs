@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {memoryBase} from './editor-base.mjs';
+const memory=memoryBase();
+const PR=await import('../infraestructura/js/pres-datos.js');
+const V=await import('../infraestructura/js/pres-vistas.js');
+const p={id:'INF-PRES-002',titulo:'Lavado exterior · Maracucho',proveedor:'Maracucho',estado:'Por revisar',aprobacion:null,moneda:'USD',actualizado:'2026-12-29T13:00:00Z',descripcion:'Limpieza exterior de ambos toldos.',alcance:[],pendientes:[],materiales:[],documentos:[],partidas:[{concepto:'Jabón Neutral',cantidad:1,precioUnitario:10},{concepto:'Cloro Kris',cantidad:1,precioUnitario:8.8}],modalidades:[{id:'principal',principal:true,manoObra:100}],referenciasVisuales:{fecha:'2026-12-29',titulo:'Estado actual de los toldos',nota:'Antes de la limpieza.',archivos:[{tipo:'foto',src:'img/presupuestos/toldos/2026-12-29/estado-exterior.webp',texto:'Estado exterior'},{tipo:'video',src:'img/presupuestos/toldos/2026-12-29/estado-actual.mp4',portada:'img/presupuestos/toldos/2026-12-29/video-portada.jpg',texto:'Estado actual'}]}};
+const key='ccs-infraestructura-v2:presupuestos';
+const rows=JSON.parse(memory.get(key));rows[p.id]=p;memory.set(key,JSON.stringify(rows));
+assert.equal(PR.calcular(p).principal.total,118.8);
+assert.equal(p.proveedor,'Maracucho');assert.equal(p.estado,'Por revisar');assert.equal(p.aprobacion,null);
+assert.equal(PR.evidencias(p.id).archivos.length,2);
+assert.equal(PR.evidencias('PRE-CANALES-2026').archivos.length,5);
+assert.equal(PR.evidencias('no-existe'),null);
+const html=V.fichaHtml(p.id);
+assert(html.includes('Estado actual de los toldos'));
+assert(html.includes('estado-exterior.webp'));assert(html.includes('estado-actual.mp4'));
+assert(html.includes('video-portada.jpg'));assert(html.includes('controls'));
+assert(html.includes('118,80'));assert(!html.includes('USD 473,50'));
+for(const item of p.referenciasVisuales.archivos){assert(fs.existsSync(new URL('../infraestructura/'+item.src,import.meta.url)));}
+console.log('PASS: presupuesto Maracucho 118,80, evidencia dinámica foto/video y evidencia previa de canales preservada.');
